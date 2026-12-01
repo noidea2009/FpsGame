@@ -29,7 +29,6 @@ public class WorldMap {
         if (tileSize <= 0) {
             throw new IllegalArgumentException("Tile size must be positive.");
         }
-
         int expectedRowLength = data[0].length;
         if (expectedRowLength == 0) {
             throw new IllegalArgumentException("Grid rows cannot be empty.");
