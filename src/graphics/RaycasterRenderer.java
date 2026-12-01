@@ -155,9 +155,10 @@ public class RaycasterRenderer {
         double wallCoordinate = (hit.isVertical() ? hit.getHitY() : hit.getHitX()) / tileSize;
         double fraction = wallCoordinate - Math.floor(wallCoordinate);
         int texX = (int) (fraction * textureWidth);
-
-        boolean mirrorVertical = hit.isVertical() && Math.cos(rayAngle) > 0;
-        boolean mirrorHorizontal = !hit.isVertical() && Math.sin(rayAngle) < 0;
+// Mirror when the wall coordinate decreases from left to right on screen,
+// which depends on the facing quadrant in a y-down, clockwise-positive-angle world.
+        boolean mirrorVertical = hit.isVertical() && Math.cos(rayAngle) < 0;
+        boolean mirrorHorizontal = !hit.isVertical() && Math.sin(rayAngle) > 0;
         if (mirrorVertical || mirrorHorizontal) {
             texX = textureWidth - texX - 1;
         }

@@ -86,11 +86,17 @@ public class Engine {
     /** World-space y coordinate of the player spawn, derived from the marker tile. */
     private double spawnY;
 
-    /** Filesystem path of the wall texture loaded at startup. */
-    private static final String WALL_TEXTURE_PATH = "textures/scifiwall_white_s42.png";
+    /** Filesystem path of the wall texture sheet loaded at startup. */
+    private static final String WALL_TEXTURE_PATH = "textures/scifiwall_styl_s737_seamless.png";
 
-    /** Side length, in source pixels, of the panel cropped from the wall texture. */
-    private static final int WALL_PANEL_SIZE = 170;
+    /** Side length, in source pixels, of one panel in the sheet (1024 px sheet / 4 panels per row). */
+    private static final int WALL_PANEL_SIZE = 256;
+
+    /** Zero-based column of the panel cropped from the sheet; valid range is 0 to 3. */
+    private static final int WALL_PANEL_COLUMN = 0;
+
+    /** Zero-based row of the panel cropped from the sheet; valid range is 0 to 3. */
+    private static final int WALL_PANEL_ROW = 0;
 
     public Engine(Canvas canvas) {
         this.canvas = canvas;
@@ -250,7 +256,11 @@ public class Engine {
                 Math.toRadians(60.0)
         );
         try {
-            Texture wall = Texture.load(Path.of(WALL_TEXTURE_PATH), 0, 0, WALL_PANEL_SIZE);
+            Texture wall = Texture.load(
+                    Path.of(WALL_TEXTURE_PATH),
+                    WALL_PANEL_COLUMN * WALL_PANEL_SIZE,
+                    WALL_PANEL_ROW * WALL_PANEL_SIZE,
+                    WALL_PANEL_SIZE);
             renderer.setTextures(new Texture[]{wall});
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to read texture: " + WALL_TEXTURE_PATH, e);
