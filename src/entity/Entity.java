@@ -1,20 +1,11 @@
 package entity;
 
 /**
- * Responsibility:
- * Base class for all world objects
+ * Base class for all world objects.
  *
- * Fields:
- * double x, y;
- * boolean active;
- * Methods:
- * void update(double dt)
- * void render(Graphics2D g)
- * double distanceTo(Player player)
- * Subclasses:
- * Enemy
- * Pickup
- * DecorationSprite
+ * Planned fields: double x, y; boolean active.
+ * Planned methods: update(double dt), render(Graphics2D g), distanceTo(Player player).
+ * Planned subclasses: Enemy, Pickup, DecorationSprite.
  */
-public class Entity {
+public abstract class Entity {
 }

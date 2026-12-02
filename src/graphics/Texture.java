@@ -1,30 +1,19 @@
 package graphics;
+
+import resource.ResourceLoader;
+
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.file.Path;
-
-/**
- * Responsibility:
- * Stores wall/sprite textures
- *
- * Fields:
- * int width, height;
- * int[] pixels; // RGB packed ints
- * Methods:
- * int getPixel(int x, int y)
- * Data Types:
- * Pixel data: int[] (fast rendering)
- * Ownership:
- * Loaded once by engine or resource loader
- * Shared immutable asset
- */
+import java.io.InputStream;
 
 /**
  * Immutable wall or sprite texture stored as packed 0xRRGGBB pixels.
  * Created from a rectangular region of an image file, so a single panel
- * can be cropped out of a larger source image. Coordinates passed to
- * {@link #getPixel(int, int)} wrap around the texture edges.
+ * can be cropped out of a larger source image. Pixels are stored column-major
+ * (all pixels of one column are contiguous) because the renderer draws walls
+ * as vertical strips, which makes each strip read sequential memory.
+ * Coordinates passed to {@link #getPixel(int, int)} wrap around the texture edges.
  */
 public class Texture {
 
@@ -33,10 +22,13 @@ public class Texture {
 
     private final int width;
     private final int height;
+
+    /** Column-major pixel data: index = x * height + y. */
     private final int[] pixels;
 
     /**
-     * Constructs a texture from existing pixel data.
+     * Constructs a texture from existing pixel data. The data is copied into
+     * column-major storage, so later changes to the supplied array do not affect the texture.
      *
      * @param width  texture width in pixels; must be positive
      * @param height texture height in pixels; must be positive
@@ -52,7 +44,12 @@ public class Texture {
         }
         this.width = width;
         this.height = height;
-        this.pixels = pixels;
+        this.pixels = new int[pixels.length];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                this.pixels[x * height + y] = pixels[y * width + x];
+            }
+        }
     }
 
     /**
@@ -67,20 +64,23 @@ public class Texture {
     }
 
     /**
-     * Loads an image file and crops a square region into a texture.
+     * Loads an image asset and crops a square region into a texture.
      *
-     * @param path       location of the image file
-     * @param srcX       left edge of the crop region, in source pixels
-     * @param srcY       top edge of the crop region, in source pixels
-     * @param regionSize width and height of the square crop region, in source pixels
+     * @param resourcePath classpath or filesystem location of the image
+     * @param srcX         left edge of the crop region, in source pixels
+     * @param srcY         top edge of the crop region, in source pixels
+     * @param regionSize   width and height of the square crop region, in source pixels
      * @return a texture containing the cropped region
-     * @throws IOException              if the file cannot be read or is not a supported image
+     * @throws IOException              if the asset cannot be read or is not a supported image
      * @throws IllegalArgumentException if the crop region extends outside the image
      */
-    public static Texture load(Path path, int srcX, int srcY, int regionSize) throws IOException {
-        BufferedImage image = ImageIO.read(path.toFile());
+    public static Texture load(String resourcePath, int srcX, int srcY, int regionSize) throws IOException {
+        BufferedImage image;
+        try (InputStream stream = ResourceLoader.open(resourcePath)) {
+            image = ImageIO.read(stream);
+        }
         if (image == null) {
-            throw new IOException("Unsupported or unreadable image: " + path);
+            throw new IOException("Unsupported or unreadable image: " + resourcePath);
         }
         return fromImage(image, srcX, srcY, regionSize, regionSize);
     }
@@ -115,15 +115,28 @@ public class Texture {
     /**
      * Returns the packed color at a pixel position. Coordinates outside
      * the texture wrap around, so the texture tiles indefinitely.
+     * {@link Math#floorMod(int, int)} keeps negative coordinates wrapping
+     * correctly instead of producing negative array indices.
      *
-     * floorMod ensures that the pixels actually warp around
-     * the array includes the RGB color of each pixel
      * @param x pixel column
      * @param y pixel row
      * @return packed 0xRRGGBB color
      */
     public int getPixel(int x, int y) {
-        return pixels[Math.floorMod(y, height) * width + Math.floorMod(x, width)];
+        return pixels[Math.floorMod(x, width) * height + Math.floorMod(y, height)];
+    }
+
+    /**
+     * Returns the packed color at a pixel position without wrapping or bounds
+     * handling. Intended for the renderer's inner loop, where coordinates are
+     * already guaranteed to lie within the texture.
+     *
+     * @param x pixel column, in the range [0, width - 1]
+     * @param y pixel row, in the range [0, height - 1]
+     * @return packed 0xRRGGBB color
+     */
+    int getPixelUnchecked(int x, int y) {
+        return pixels[x * height + y];
     }
 
     /**

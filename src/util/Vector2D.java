@@ -1,29 +1,29 @@
 package util;
 
 /**
- * Responsibility:
- * Reusable math utility
+ * Immutable 2D vector used for gameplay math (movement, AI steering, ray
+ * directions). Every operation returns a new vector, so it is intended for
+ * per-entity or per-frame calculations rather than per-pixel rendering loops.
  *
- * Fields:
- * double x, y;
- * Methods:
- * double length()
- * double distance(Vector2D other)
- * Vector2D normalize()
- * Vector2D rotate(double angleRadians)
- * static Vector2D fromAngle(double angleRadians)
- * double getX()
- * double getY()
- * double dot(Vector2D other)
- * Vector2D scale(double factor)
- * Vector2D add(Vector2D other)
+ * Operations: length, lengthSquared, distance, distanceSquared, normalize,
+ * normalizeOrZero, rotate, dot, scale, add, subtract, fromAngle.
  */
 public class Vector2D {
+
+    /** Shared zero vector. */
+    public static final Vector2D ZERO = new Vector2D(0.0, 0.0);
+
     private final double x, y;
 
-    public Vector2D(double v, double v1) {
-        this.x = v;
-        this.y = v1;
+    /**
+     * Constructs a vector from its components.
+     *
+     * @param x x component
+     * @param y y component
+     */
+    public Vector2D(double x, double y) {
+        this.x = x;
+        this.y = y;
     }
 
     /**
@@ -50,8 +50,20 @@ public class Vector2D {
      *
      * @return the magnitude of the vector
      */
-    public double length(){
-        return Math.sqrt(x*x + y*y);
+    public double length() {
+        return Math.sqrt(x * x + y * y);
+    }
+
+    /**
+     * Calculates the squared length of the vector. Avoids the square root, so it
+     * suits range comparisons such as "closer than 1 tile" (compare against the
+     * squared threshold).
+     * Formula: x^2 + y^2
+     *
+     * @return the squared magnitude of the vector
+     */
+    public double lengthSquared() {
+        return x * x + y * y;
     }
 
     /**
@@ -61,10 +73,21 @@ public class Vector2D {
      * @param other the other point to measure to
      * @return the distance between the two points
      */
-    public double distance(Vector2D other){
+    public double distance(Vector2D other) {
+        return Math.sqrt(distanceSquared(other));
+    }
+
+    /**
+     * Calculates the squared distance from this vector to another, without a square root.
+     * Formula: (dx)^2 + (dy)^2
+     *
+     * @param other the other point to measure to
+     * @return the squared distance between the two points
+     */
+    public double distanceSquared(Vector2D other) {
         double dx = this.x - other.x;
         double dy = this.y - other.y;
-        return Math.sqrt(dx*dx + dy*dy);
+        return dx * dx + dy * dy;
     }
 
     /**
@@ -73,12 +96,25 @@ public class Vector2D {
      * @return a new normalized vector
      * @throws ArithmeticException if vector is zero-length
      */
-    public  Vector2D normalize(){
+    public Vector2D normalize() {
         double len = length();
-        if(len == 0) throw new ArithmeticException("Cannot normalize zero vectors");
+        if (len == 0) throw new ArithmeticException("Cannot normalize zero vectors");
         return new Vector2D(x / len, y / len);
     }
 
+    /**
+     * Returns a new vector in the same direction with magnitude 1, or the zero
+     * vector when this vector has zero length. Suited to steering code where a
+     * zero-length direction (for example, an enemy standing exactly on its
+     * target) is a normal case rather than an error.
+     *
+     * @return a normalized vector, or {@link #ZERO} if this vector is zero-length
+     */
+    public Vector2D normalizeOrZero() {
+        double len = length();
+        if (len == 0) return ZERO;
+        return new Vector2D(x / len, y / len);
+    }
 
     /**
      * Returns a new vector rotated by the given angle (in radians).
@@ -115,8 +151,7 @@ public class Vector2D {
      * Builds a unit vector pointing in the direction of the given angle.
      * Formula: (cos(angleRadians), sin(angleRadians))
      *
-     * Intended for converting a facing angle or a per-column ray angle
-     * into a direction vector usable by a DDA raycasting loop.
+     * Intended for converting a facing angle into a direction vector.
      *
      * @param angleRadians direction angle, in radians
      * @return a new unit vector pointing along the given angle
@@ -129,9 +164,8 @@ public class Vector2D {
      * Calculates the dot product between this vector and another.
      * Formula: x1*x2 + y1*y2
      *
-     * Used for projecting a hit-direction vector onto a facing-direction
-     * vector, which produces the perpendicular distance needed to correct
-     * fisheye distortion in a raycasting renderer.
+     * Used for projecting one vector onto another, such as an enemy's offset
+     * onto the player's facing direction for field-of-view tests.
      *
      * @param other the vector to compute the dot product with
      * @return the scalar dot product of the two vectors
@@ -144,8 +178,7 @@ public class Vector2D {
      * Returns a new vector scaled by the given factor.
      * Formula: (x*factor, y*factor)
      *
-     * Useful for extending a unit direction vector by a distance,
-     * such as stepping a ray forward from its origin to a hit point.
+     * Useful for extending a unit direction vector by a distance or speed.
      *
      * @param factor the scalar multiplier
      * @return a new scaled vector
@@ -158,14 +191,22 @@ public class Vector2D {
      * Returns a new vector representing the sum of this vector and another.
      * Formula: (x1+x2, y1+y2)
      *
-     * Useful for combining a position vector with a scaled direction
-     * vector to compute a world-space point, such as a raycast hit
-     * coordinate.
-     *
      * @param other the vector to add
      * @return a new vector representing the component-wise sum
      */
     public Vector2D add(Vector2D other) {
         return new Vector2D(x + other.x, y + other.y);
+    }
+
+    /**
+     * Returns a new vector representing this vector minus another, which is the
+     * offset that points from {@code other} to this vector.
+     * Formula: (x1-x2, y1-y2)
+     *
+     * @param other the vector to subtract
+     * @return a new vector representing the component-wise difference
+     */
+    public Vector2D subtract(Vector2D other) {
+        return new Vector2D(x - other.x, y - other.y);
     }
 }
