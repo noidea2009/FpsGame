@@ -17,6 +17,15 @@ import java.awt.image.BufferStrategy;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 
+import entity.Damageable;
+import entity.Enemy;
+import entity.Entity;
+import entity.EntityManager;
+import entity.Interactable;
+import entity.Pickup;
+import player.IronRuler;
+import util.CollisionDetector;
+import java.awt.event.MouseEvent;
 /**
  * Main game engine.
  *
@@ -88,6 +97,21 @@ public class Engine {
     private Font pauseFont;
     private int pauseFontSize = -1;
 
+    /** entity related */
+    private static final int INTERACT_KEY = KeyEvent.VK_E;
+    private static final int IRON_RULER_DAMAGE = 10;
+    private static final double IRON_RULER_RANGE = 2.0;
+    private static final double IRON_RULER_COOLDOWN_SECONDS = 0.4;
+    private static final int TEST_ENEMY_HEALTH = 30;
+    private static final double TEST_ENEMY_SPEED = 1.5;
+    private static final double TEST_ENEMY_ATTACK_RANGE = 1.0;
+    /** Distances, in tiles, ahead of the spawn point at which test entities are placed. */
+    private static final double TEST_ENEMY_OFFSET = 2.0;
+    private static final double TEST_PICKUP_OFFSET = 1.0;
+
+    private EntityManager entityManager;
+    private IronRuler ironRuler;
+
     /**
      * Creates the engine, loading the map and textures and wiring up input.
      *
@@ -123,7 +147,9 @@ public class Engine {
                 PLAYER_MOVE_SPEED,
                 PLAYER_ROTATION_SPEED
         );
-
+        entityManager = new EntityManager(player, map);
+        ironRuler = new IronRuler(IRON_RULER_DAMAGE, IRON_RULER_RANGE, IRON_RULER_COOLDOWN_SECONDS);
+        spawnTestEntities();
         renderer = new RaycasterRenderer(RENDER_HEIGHT, FIELD_OF_VIEW);
         try {
             Texture wall = Texture.load(WALL_TEXTURE_PATH, 0, 0, WALL_PANEL_SIZE);
@@ -318,8 +344,56 @@ public class Engine {
                 input,
                 deltaTime
         );
+        handlePlayerActions(deltaTime);
+        entityManager.update(deltaTime);
+    }
+    /**
+     * Places one enemy and one pickup in front of the spawn point for testing.
+     */
+    private void spawnTestEntities() {
+        addIfFree(new Enemy(player.getX() + TEST_ENEMY_OFFSET, player.getY(),
+                TEST_ENEMY_HEALTH, TEST_ENEMY_SPEED, TEST_ENEMY_ATTACK_RANGE));
+        addIfFree(new Pickup(player.getX() + TEST_PICKUP_OFFSET, player.getY(), "Test pickup"));
     }
 
+    /**
+     * Adds an entity only if its position is free of walls.
+     *
+     * @param entity entity to add
+     */
+    private void addIfFree(Entity entity) {
+        if (CollisionDetector.canMoveTo(entity.getX(), entity.getY(), entity.getRadius(), map)) {
+            entityManager.addEntity(entity);
+        } else {
+            System.err.println("Test entity not spawned; blocked at "
+                    + entity.getX() + ", " + entity.getY());
+        }
+    }
+
+    /**
+     * Applies the iron ruler (left mouse, held) and interaction (interact key).
+     * Results are printed to the console while no HUD exists.
+     *
+     * @param deltaTime elapsed time since the previous frame, in seconds
+     */
+    private void handlePlayerActions(double deltaTime) {
+        ironRuler.update(deltaTime);
+
+        if (input.isMouseButtonDown(MouseEvent.BUTTON1)) {
+            Damageable target = ironRuler.strike(player, entityManager);
+            if (target != null) {
+                System.out.println("Iron ruler hit " + target.getClass().getSimpleName()
+                        + ": " + target.getHealth() + "/" + target.getMaxHealth() + " HP");
+            }
+        }
+
+        if (input.wasKeyPressed(INTERACT_KEY)) {
+            Interactable used = player.interact(entityManager);
+            if (used != null) {
+                System.out.println("Interacted with " + used.getClass().getSimpleName());
+            }
+        }
+    }
     /**
      * Darkens the frame and draws the pause text.
      *
