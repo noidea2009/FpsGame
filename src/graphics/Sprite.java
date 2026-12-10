@@ -1,0 +1,194 @@
+package graphics;
+
+import resource.ResourceLoader;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+
+/**
+ * Immutable billboard image with per-pixel transparency, stored as packed
+ * 0xAARRGGBB pixels. Unlike {@link Texture}, alpha is kept, so shaped cutouts
+ * (an enemy silhouette, a placeholder circle) draw without a rectangular
+ * background. Pixels are stored column-major (all pixels of one column are
+ * contiguous) because the sprite renderer draws one vertical strip at a time.
+ * A pixel is drawn only when its alpha reaches {@link #ALPHA_THRESHOLD}; there
+ * is no blending, which keeps the inner draw loop to one write per pixel.
+ */
+public final class Sprite {
+
+    /** Smallest alpha value, out of 255, at which a pixel is drawn. */
+    public static final int ALPHA_THRESHOLD = 128;
+
+    /** Alpha channel of a fully opaque packed ARGB value. */
+    private static final int OPAQUE_ALPHA = 0xFF000000;
+
+    /** Mask removing the alpha channel from a packed ARGB value. */
+    private static final int RGB_MASK = 0xFFFFFF;
+
+    private final int width;
+    private final int height;
+
+    /** Column-major pixel data: index = x * height + y. */
+    private final int[] pixels;
+
+    /**
+     * Constructs a sprite from existing pixel data. The data is copied into
+     * column-major storage, so later changes to the supplied array do not
+     * affect the sprite.
+     *
+     * @param width  sprite width in pixels; must be positive
+     * @param height sprite height in pixels; must be positive
+     * @param argb   packed 0xAARRGGBB values in row-major order; length must equal width * height
+     * @throws IllegalArgumentException if dimensions are not positive or the array length does not match
+     */
+    public Sprite(int width, int height, int[] argb) {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("Sprite dimensions must be positive.");
+        }
+        if (argb == null || argb.length != width * height) {
+            throw new IllegalArgumentException("Pixel array length must equal width * height.");
+        }
+        this.width = width;
+        this.height = height;
+        this.pixels = new int[argb.length];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                this.pixels[x * height + y] = argb[y * width + x];
+            }
+        }
+    }
+
+    /**
+     * Loads an image asset as a sprite, keeping its alpha channel.
+     *
+     * @param resourcePath classpath or filesystem location of the image
+     * @return a sprite containing the whole image
+     * @throws IOException if the asset cannot be read or is not a supported image
+     */
+    public static Sprite load(String resourcePath) throws IOException {
+        BufferedImage image;
+        try (InputStream stream = ResourceLoader.open(resourcePath)) {
+            image = ImageIO.read(stream);
+        }
+        if (image == null) {
+            throw new IOException("Unsupported or unreadable image: " + resourcePath);
+        }
+        return fromImage(image);
+    }
+
+    /**
+     * Converts an already-loaded image into a sprite, keeping its alpha channel.
+     *
+     * @param image source image
+     * @return a sprite containing the whole image
+     */
+    public static Sprite fromImage(BufferedImage image) {
+        int imageWidth = image.getWidth();
+        int imageHeight = image.getHeight();
+        int[] argb = image.getRGB(0, 0, imageWidth, imageHeight, null, 0, imageWidth);
+        return new Sprite(imageWidth, imageHeight, argb);
+    }
+
+    /**
+     * Creates a placeholder sprite shaped as a filled circle on a transparent background.
+     *
+     * @param diameter circle diameter, and sprite width and height, in pixels; must be positive
+     * @param rgb      packed 0xRRGGBB fill color
+     * @return a square sprite containing the circle
+     * @throws IllegalArgumentException if the diameter is not positive
+     */
+    public static Sprite circle(int diameter, int rgb) {
+        requirePositiveSize(diameter);
+        double radius = diameter / 2.0;
+        int[] argb = new int[diameter * diameter];
+        for (int y = 0; y < diameter; y++) {
+            for (int x = 0; x < diameter; x++) {
+                double offsetX = x + 0.5 - radius;
+                double offsetY = y + 0.5 - radius;
+                if (offsetX * offsetX + offsetY * offsetY <= radius * radius) {
+                    argb[y * diameter + x] = OPAQUE_ALPHA | (rgb & RGB_MASK);
+                }
+            }
+        }
+        return new Sprite(diameter, diameter, argb);
+    }
+
+    /**
+     * Creates a placeholder sprite shaped as a filled diamond on a transparent background.
+     *
+     * @param size diamond width and height, and sprite width and height, in pixels; must be positive
+     * @param rgb  packed 0xRRGGBB fill color
+     * @return a square sprite containing the diamond
+     * @throws IllegalArgumentException if the size is not positive
+     */
+    public static Sprite diamond(int size, int rgb) {
+        requirePositiveSize(size);
+        double radius = size / 2.0;
+        int[] argb = new int[size * size];
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                double offsetX = Math.abs(x + 0.5 - radius);
+                double offsetY = Math.abs(y + 0.5 - radius);
+                if (offsetX + offsetY <= radius) {
+                    argb[y * size + x] = OPAQUE_ALPHA | (rgb & RGB_MASK);
+                }
+            }
+        }
+        return new Sprite(size, size, argb);
+    }
+
+    /**
+     * Rejects non-positive placeholder dimensions.
+     *
+     * @param size dimension to validate, in pixels
+     * @throws IllegalArgumentException if the size is not positive
+     */
+    private static void requirePositiveSize(int size) {
+        if (size <= 0) {
+            throw new IllegalArgumentException("Placeholder size must be positive.");
+        }
+    }
+
+    /**
+     * Reports whether a packed ARGB pixel is opaque enough to be drawn.
+     *
+     * @param argb packed 0xAARRGGBB pixel
+     * @return true if the alpha channel reaches {@link #ALPHA_THRESHOLD}
+     */
+    static boolean isVisible(int argb) {
+        return (argb >>> 24) >= ALPHA_THRESHOLD;
+    }
+
+    /**
+     * Returns the packed color at a pixel position without wrapping or bounds
+     * handling. Intended for the sprite renderer's inner loop, where coordinates
+     * are already guaranteed to lie within the sprite.
+     *
+     * @param x pixel column, in the range [0, width - 1]
+     * @param y pixel row, in the range [0, height - 1]
+     * @return packed 0xAARRGGBB color
+     */
+    int getPixelUnchecked(int x, int y) {
+        return pixels[x * height + y];
+    }
+
+    /**
+     * Returns the sprite width.
+     *
+     * @return width in pixels
+     */
+    public int getWidth() {
+        return width;
+    }
+
+    /**
+     * Returns the sprite height.
+     *
+     * @return height in pixels
+     */
+    public int getHeight() {
+        return height;
+    }
+}

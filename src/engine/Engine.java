@@ -26,6 +26,8 @@ import entity.Pickup;
 import player.IronRuler;
 import util.CollisionDetector;
 import java.awt.event.MouseEvent;
+import graphics.Sprite;
+import graphics.SpriteRegistry;
 /**
  * Main game engine.
  *
@@ -112,6 +114,21 @@ public class Engine {
     private EntityManager entityManager;
     private IronRuler ironRuler;
 
+
+    /** Filesystem or classpath location of the slime enemy sprite. */
+    private static final String SLIME_SPRITE_PATH = "textures/enemy_1007_slime-0.png";
+
+    /** Drawn slime width divided by its hitbox diameter; below 1.0 draws the sprite smaller than the hitbox. */
+    private static final double SLIME_SIZE_SCALE = 0.8;
+
+    /** Width and height, in pixels, of the placeholder shape drawn for pickups. */
+    private static final int PICKUP_PLACEHOLDER_SIZE = 32;
+
+    /** Fill color of the pickup placeholder, packed 0xRRGGBB. */
+    private static final int PICKUP_PLACEHOLDER_COLOR = 0xFFD700;
+
+    /** Drawn pickup width divided by its hitbox diameter. */
+    private static final double PICKUP_SIZE_SCALE = 1.0;
     /**
      * Creates the engine, loading the map and textures and wiring up input.
      *
@@ -473,7 +490,23 @@ public class Engine {
             bufferStrategy.show();
         } while (bufferStrategy.contentsLost());
     }
-
+    /**
+     * Registers the sprite drawn for each entity type. Enemy subclasses without
+     * their own registration use the Enemy sprite. Pickups use a placeholder shape.
+     *
+     * @throws UncheckedIOException if a sprite image cannot be read
+     */
+    private void registerSprites() {
+        SpriteRegistry sprites = renderer.getSpriteRegistry();
+        try {
+            sprites.register(Enemy.class, Sprite.load(SLIME_SPRITE_PATH), SLIME_SIZE_SCALE);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read sprite: " + SLIME_SPRITE_PATH, e);
+        }
+        sprites.register(Pickup.class,
+                Sprite.diamond(PICKUP_PLACEHOLDER_SIZE, PICKUP_PLACEHOLDER_COLOR),
+                PICKUP_SIZE_SCALE);
+    }
     /**
      * Draws the world, and the pause overlay when paused. The renderer
      * covers the whole canvas, so no separate clear is needed.
@@ -481,13 +514,8 @@ public class Engine {
      * @param graphics target graphics context
      */
     private void drawFrame(Graphics2D graphics) {
-        renderer.render(
-                graphics,
-                player,
-                map,
-                canvas.getWidth(),
-                canvas.getHeight()
-        );
+        renderer.render(graphics, player, map, entityManager.getEntities(),
+                canvas.getWidth(), canvas.getHeight());
 
         if (paused) {
             renderPauseOverlay(graphics);

@@ -1,5 +1,6 @@
 package graphics;
 
+import entity.Entity;
 import map.WorldMap;
 import player.Player;
 import util.GridRaycaster;
@@ -10,10 +11,12 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Draws the first-person wall projection for a WorldMap using camera-plane
- * rays traced by {@link GridRaycaster}. Frames are rendered into an off-screen
+ * rays traced by {@link GridRaycaster}, then draws entity sprites over it with
+ * {@link SpriteRenderer}. Frames are rendered into an off-screen
  * buffer at a fixed height (the render height) and a width that follows the
  * target's aspect ratio, then scaled to the target. Per-pixel cost therefore
  * stays constant however large the window is, and walls keep correct
@@ -21,17 +24,8 @@ import java.util.Arrays;
  */
 public class RaycasterRenderer {
 
-    /** Distance, in tiles, beyond which walls are drawn at minimum shade. */
-    private static final double MAX_VIEW_DISTANCE = 12.5;
-
-    /** Minimum shade multiplier applied regardless of distance, so far walls remain visible. */
-    private static final double MIN_SHADE = 0.3;
-
     /** Shade multiplier applied to horizontal-grid-line hits, to distinguish them from vertical hits. */
     private static final double HORIZONTAL_FACE_SHADE = 0.75;
-
-    /** Fixed-point scale where 256 represents a shade multiplier of 1.0. */
-    private static final int SHADE_ONE = 256;
 
     /** Smallest wall distance used for projection, preventing division by zero. */
     private static final double MIN_WALL_DISTANCE = 0.0001;
@@ -49,13 +43,18 @@ public class RaycasterRenderer {
     /** Textures indexed by wall type; wall type N uses element (N - 1), wrapping if fewer textures exist. */
     private Texture[] textures = {Texture.solid(0xFF00FF)};
 
+    /** Sprite styles per entity class, consulted by the sprite pass. */
+    private final SpriteRegistry spriteRegistry = new SpriteRegistry();
+
+    private final SpriteRenderer spriteRenderer = new SpriteRenderer(spriteRegistry);
+
     /** Off-screen frame whose pixels are written directly each frame. */
     private BufferedImage frameImage;
 
     /** Backing pixel array of {@link #frameImage}, packed 0xRRGGBB. */
     private int[] framePixels;
 
-    /** Perpendicular wall distance per rendered column, kept for later sprite occlusion. */
+    /** Perpendicular wall distance per rendered column, used for sprite occlusion. */
     private double[] zBuffer;
 
     /**
@@ -90,6 +89,16 @@ public class RaycasterRenderer {
     }
 
     /**
+     * Returns the registry that decides which sprite each entity class is
+     * drawn with. Register a class here to make its entities visible.
+     *
+     * @return the sprite registry owned by this renderer
+     */
+    public SpriteRegistry getSpriteRegistry() {
+        return spriteRegistry;
+    }
+
+    /**
      * Creates the off-screen frame image, caches its backing pixel array,
      * and sizes the depth buffer to the current render width.
      */
@@ -117,17 +126,20 @@ public class RaycasterRenderer {
 
     /**
      * Renders one first-person frame. One camera-plane ray is cast per
-     * rendered column, the matching texture column is sampled down the
-     * projected wall strip, and the finished frame is drawn scaled to the
+     * rendered column and the matching texture column is sampled down the
+     * projected wall strip. Entity sprites are then drawn over the walls,
+     * hidden where a wall is closer. The finished frame is drawn scaled to the
      * target size with nearest-neighbor sampling.
      *
      * @param g            target graphics context to draw into
      * @param player       the player supplying ray origin and facing direction
      * @param map          the world map raycast against
+     * @param entities     entities to draw as sprites; those without a registered style are skipped
      * @param targetWidth  width of the drawing target, in pixels
      * @param targetHeight height of the drawing target, in pixels
      */
-    public void render(Graphics2D g, Player player, WorldMap map, int targetWidth, int targetHeight) {
+    public void render(Graphics2D g, Player player, WorldMap map, List<Entity> entities,
+                       int targetWidth, int targetHeight) {
         if (targetWidth <= 0 || targetHeight <= 0) {
             return;
         }
@@ -150,6 +162,11 @@ public class RaycasterRenderer {
             zBuffer[column] = hit.getDistance();
             drawWallColumn(column, hit, rayDirX, rayDirY, projectionScale);
         }
+
+        spriteRenderer.render(framePixels, renderWidth, renderHeight, zBuffer,
+                new SpriteRenderer.View(player.getX(), player.getY(), dirX, dirY,
+                        planeX, planeY, projectionScale),
+                entities);
 
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         g.drawImage(frameImage, 0, 0, targetWidth, targetHeight, null);
@@ -187,7 +204,7 @@ public class RaycasterRenderer {
         for (int y = drawStart; y <= drawEnd; y++) {
             int texY = Math.min((int) texPos, maxTexY);
             texPos += texStep;
-            framePixels[pixelIndex] = applyShade(texture.getPixelUnchecked(texX, texY), shade);
+            framePixels[pixelIndex] = Shading.apply(texture.getPixelUnchecked(texX, texY), shade);
             pixelIndex += renderWidth;
         }
     }
@@ -234,26 +251,11 @@ public class RaycasterRenderer {
      *
      * @param distance   perpendicular distance to the wall, in tiles
      * @param isVertical true if the hit occurred on a vertical grid line
-     * @return multiplier where {@link #SHADE_ONE} means full brightness
+     * @return multiplier where {@link Shading#SHADE_ONE} means full brightness
      */
     private int computeShade(double distance, boolean isVertical) {
-        double distanceShade = Math.max(MIN_SHADE, 1.0 - (distance / MAX_VIEW_DISTANCE));
         double faceShade = isVertical ? 1.0 : HORIZONTAL_FACE_SHADE;
-        return (int) (distanceShade * faceShade * SHADE_ONE);
-    }
-
-    /**
-     * Scales the brightness of a packed color using integer math.
-     *
-     * @param rgb   packed 0xRRGGBB color
-     * @param shade fixed-point multiplier where {@link #SHADE_ONE} means unchanged
-     * @return the shaded packed color
-     */
-    private int applyShade(int rgb, int shade) {
-        int r = (((rgb >> 16) & 0xFF) * shade) >> 8;
-        int g = (((rgb >> 8) & 0xFF) * shade) >> 8;
-        int b = ((rgb & 0xFF) * shade) >> 8;
-        return (r << 16) | (g << 8) | b;
+        return (int) (Shading.distanceShade(distance) * faceShade);
     }
 
     /**
@@ -291,9 +293,8 @@ public class RaycasterRenderer {
 
     /**
      * Returns the per-column perpendicular wall distances from the latest frame.
-     * Sprite rendering compares an entity's distance against these values to
-     * hide sprites behind walls. The array is the renderer's own storage and must
-     * be treated as read-only; it is replaced whenever the render width changes.
+     * The array is the renderer's own storage and must be treated as read-only;
+     * it is replaced whenever the render width changes.
      *
      * @return wall distances in tiles, one entry per rendered column
      */
