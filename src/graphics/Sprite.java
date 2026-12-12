@@ -6,6 +6,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 
 /**
  * Immutable billboard image with per-pixel transparency, stored as packed
@@ -117,7 +118,39 @@ public final class Sprite {
         }
         return new Sprite(diameter, diameter, argb);
     }
+    // add: import java.util.Arrays;
 
+    /**
+     * Creates a placeholder sprite shaped as a filled square.
+     *
+     * @param size square width and height, in pixels; must be positive
+     * @param rgb  packed 0xRRGGBB fill color
+     * @return a square sprite filled with one opaque color
+     * @throws IllegalArgumentException if the size is not positive
+     */
+    public static Sprite square(int size, int rgb) {
+        requirePositiveSize(size);
+        int[] argb = new int[size * size];
+        Arrays.fill(argb, OPAQUE_ALPHA | (rgb & RGB_MASK));
+        return new Sprite(size, size, argb);
+    }
+
+    /**
+     * Returns a copy rotated 90 degrees clockwise, so a sprite pointing up
+     * points right afterwards and a 30x40 image becomes 40x30.
+     *
+     * @return the rotated sprite
+     */
+    public Sprite rotatedClockwise() {
+        int[] rotated = new int[pixels.length];
+        // Rotated row y is source column y read bottom to top; storage is column-major, so each row is one reversed run.
+        for (int destY = 0; destY < width; destY++) {
+            for (int destX = 0; destX < height; destX++) {
+                rotated[destY * height + destX] = pixels[destY * height + (height - 1 - destX)];
+            }
+        }
+        return new Sprite(height, width, rotated);
+    }
     /**
      * Creates a placeholder sprite shaped as a filled diamond on a transparent background.
      *

@@ -1,12 +1,11 @@
 package engine;
 
-import graphics.RaycasterRenderer;
-import graphics.Texture;
+import entity.*;
+import graphics.*;
 import input.InputHandler;
 import input.MouseCapture;
 import map.MapLoader;
 import map.WorldMap;
-import player.Player;
 
 import java.awt.Canvas;
 import java.awt.Color;
@@ -17,17 +16,10 @@ import java.awt.image.BufferStrategy;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 
-import entity.Damageable;
-import entity.Enemy;
-import entity.Entity;
-import entity.EntityManager;
-import entity.Interactable;
-import entity.Pickup;
-import player.IronRuler;
+import player.Sakuya;
 import util.CollisionDetector;
 import java.awt.event.MouseEvent;
-import graphics.Sprite;
-import graphics.SpriteRegistry;
+
 /**
  * Main game engine.
  *
@@ -91,7 +83,7 @@ public class Engine {
     private int framesThisSecond;
 
     private WorldMap map;
-    private Player player;
+    private Sakuya player;
     private RaycasterRenderer renderer;
     private InputHandler input;
     private MouseCapture mouseCapture;
@@ -110,6 +102,27 @@ public class Engine {
     /** Distances, in tiles, ahead of the spawn point at which test entities are placed. */
     private static final double TEST_ENEMY_OFFSET = 2.0;
     private static final double TEST_PICKUP_OFFSET = 1.0;
+    /** Sakuya realted */
+    /** Filesystem or classpath location of the knife sprite; the image shows the knife upright, tip pointing up. */
+    private static final String KNIFE_SPRITE_PATH = "textures/knife.png";
+
+    /** Drawn knife length divided by its hitbox diameter. */
+    private static final double KNIFE_SIZE_SCALE = 2.0;
+
+    /** Height, in tiles, of the knife sprite's bottom edge above the floor. */
+    private static final double KNIFE_HEIGHT_ABOVE_FLOOR = 0.3;
+
+    /** Apparent length factor below which the knife is drawn as a square. */
+    private static final double KNIFE_END_ON_THRESHOLD = 0.2;
+
+    /** Square height divided by the full knife sprite height. */
+    private static final double KNIFE_END_ON_SCALE = 0.25;
+
+    /** Side length, in pixels, of the end-on square sprite. */
+    private static final int KNIFE_END_ON_SIZE = 4;
+
+    /** Fill color of the end-on square, packed 0xRRGGBB. */
+    private static final int KNIFE_END_ON_COLOR = 0x808080;
 
     private EntityManager entityManager;
     private IronRuler ironRuler;
@@ -157,7 +170,7 @@ public class Engine {
         map = new WorldMap();
         map.loadMap(mapData.grid());
 
-        player = new Player(
+        player = new Sakuya(
                 mapData.spawnX(),
                 mapData.spawnY(),
                 PLAYER_START_ANGLE,
@@ -491,9 +504,12 @@ public class Engine {
             bufferStrategy.show();
         } while (bufferStrategy.contentsLost());
     }
+
     /**
      * Registers the sprite drawn for each entity type. Enemy subclasses without
      * their own registration use the Enemy sprite. Pickups use a placeholder shape.
+     * Knives are drawn side-on along their heading and as a gray square when
+     * pointing at the viewer.
      *
      * @throws UncheckedIOException if a sprite image cannot be read
      */
@@ -501,13 +517,22 @@ public class Engine {
         SpriteRegistry sprites = renderer.getSpriteRegistry();
         try {
             sprites.register(Enemy.class, Sprite.load(SLIME_SPRITE_PATH), SLIME_SIZE_SCALE);
+            sprites.register(ThrowingKnives.class, new SpriteStyle(
+                    Sprite.load(KNIFE_SPRITE_PATH).rotatedClockwise(),
+                    KNIFE_SIZE_SCALE,
+                    KNIFE_HEIGHT_ABOVE_FLOOR,
+                    new SpriteStyle.Foreshortening(
+                            Sprite.square(KNIFE_END_ON_SIZE, KNIFE_END_ON_COLOR),
+                            KNIFE_END_ON_THRESHOLD,
+                            KNIFE_END_ON_SCALE)));
         } catch (IOException e) {
-            throw new UncheckedIOException("Failed to read sprite: " + SLIME_SPRITE_PATH, e);
+            throw new UncheckedIOException("Failed to read a sprite image.", e);
         }
         sprites.register(Pickup.class,
                 Sprite.diamond(PICKUP_PLACEHOLDER_SIZE, PICKUP_PLACEHOLDER_COLOR),
                 PICKUP_SIZE_SCALE);
     }
+
     /**
      * Draws the world, and the pause overlay when paused. The renderer
      * covers the whole canvas, so no separate clear is needed.

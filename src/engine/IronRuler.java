@@ -1,7 +1,8 @@
-package player;
+package engine;
 
 import entity.Damageable;
 import entity.EntityManager;
+import player.Player;
 
 /**
  * Temporary test weapon used to damage entities until the real weapon and

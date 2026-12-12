@@ -4,6 +4,7 @@ import entity.Entity;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Maps entity classes to the {@link SpriteStyle} used to draw them. Keeping the
@@ -26,22 +27,24 @@ public final class SpriteRegistry {
     /** Lookup results keyed by the queried class; a null value records a class with no style. */
     private final Map<Class<? extends Entity>, SpriteStyle> resolved = new HashMap<>();
 
-    /**
-     * Registers the sprite drawn for an entity class and all of its subclasses
-     * that have no registration of their own. Registering the same class again
-     * replaces the earlier style.
-     *
-     * @param type      entity class the sprite applies to
-     * @param sprite    image drawn for the class
-     * @param sizeScale drawn sprite width divided by hitbox diameter; must be positive
-     * @throws NullPointerException     if the type or sprite is null
-     * @throws IllegalArgumentException if the size scale is not positive
-     */
     public void register(Class<? extends Entity> type, Sprite sprite, double sizeScale) {
+        register(type, new SpriteStyle(sprite, sizeScale));
+    }
+
+    /**
+     * Registers a fully specified style for an entity class and all of its
+     * subclasses without a registration of their own. Registering the same class
+     * again replaces the earlier style.
+     *
+     * @param type  entity class the style applies to
+     * @param style how the class is drawn
+     * @throws NullPointerException if the type or style is null
+     */
+    public void register(Class<? extends Entity> type, SpriteStyle style) {
         if (type == null) {
             throw new NullPointerException("type");
         }
-        registered.put(type, new SpriteStyle(sprite, sizeScale));
+        registered.put(type, Objects.requireNonNull(style, "style"));
         resolved.clear();
     }
 
