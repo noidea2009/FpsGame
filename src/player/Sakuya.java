@@ -23,10 +23,10 @@ public class Sakuya extends Player {
     private static final double KNIFE_SPEED = 8.0;
 
     /** Wall bounces each knife survives. */
-    private static final int KNIFE_BOUNCES = 1;
+    private static final int KNIFE_BOUNCES = 10;
 
     /** Targets each knife passes through before the next hit removes it. */
-    private static final int KNIFE_PIERCES = 0;
+    private static final int KNIFE_PIERCES = 2;
 
     /** Minimum time between two throws, in seconds. */
     private static final double THROW_COOLDOWN_SECONDS = 0.35;
