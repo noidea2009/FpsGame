@@ -33,6 +33,8 @@ public final class Sprite {
     /** Column-major pixel data: index = x * height + y. */
     private final int[] pixels;
 
+    /** Index of the lowest pixel row containing a visible pixel; height - 1 if no pixel is visible. */
+    private final int lowestVisibleRow;
     /**
      * Constructs a sprite from existing pixel data. The data is copied into
      * column-major storage, so later changes to the supplied array do not
@@ -58,6 +60,7 @@ public final class Sprite {
                 this.pixels[x * height + y] = argb[y * width + x];
             }
         }
+        this.lowestVisibleRow = findLowestVisibleRow(argb, width, height);
     }
 
     /**
@@ -138,7 +141,36 @@ public final class Sprite {
         }
         return new Sprite(size, size, argb);
     }
+    /**
+     * Scans the row-major source pixels from the bottom up for the first row
+     * containing a pixel opaque enough to be drawn.
+     *
+     * @param argb   packed 0xAARRGGBB values in row-major order
+     * @param width  sprite width in pixels
+     * @param height sprite height in pixels
+     * @return index of the lowest row with a visible pixel, or height - 1 if every pixel is transparent
+     */
+    private static int findLowestVisibleRow(int[] argb, int width, int height) {
+        for (int y = height - 1; y >= 0; y--) {
+            for (int x = 0; x < width; x++) {
+                if (isVisible(argb[y * width + x])) {
+                    return y;
+                }
+            }
+        }
+        return height - 1;
+    }
 
+    /**
+     * Returns the number of fully transparent pixel rows below the lowest visible
+     * pixel. The sprite renderer uses it to place the visible feet on the floor
+     * instead of the bottom edge of the image.
+     *
+     * @return count of empty rows at the bottom of the image, zero if the bottom row is visible
+     */
+    int getTransparentRowsBelow() {
+        return height - 1 - lowestVisibleRow;
+    }
     /**
      * Rejects non-positive placeholder dimensions.
      *

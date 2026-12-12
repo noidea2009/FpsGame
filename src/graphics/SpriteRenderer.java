@@ -183,7 +183,9 @@ final class SpriteRenderer {
         int centerX = (int) ((width / 2.0) * (1.0 + drawLateral[index] / depth));
         int left = centerX - screenWidth / 2;
         int floorY = height / 2 + (int) (0.5 * projectionScale / depth);
-        int top = floorY - screenHeight;
+        // Transparent rows below the visible pixels are pushed under the floor line, so the visible feet rest on it.
+        int paddingBelow = (int) ((long) screenHeight * sprite.getTransparentRowsBelow() / sprite.getHeight());
+        int top = floorY - screenHeight + paddingBelow;
 
         int startX = Math.max(0, left);
         int endX = Math.min(width - 1, left + screenWidth - 1);

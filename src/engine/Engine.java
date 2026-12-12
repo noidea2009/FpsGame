@@ -119,7 +119,7 @@ public class Engine {
     private static final String SLIME_SPRITE_PATH = "textures/enemy_1007_slime-0.png";
 
     /** Drawn slime width divided by its hitbox diameter; below 1.0 draws the sprite smaller than the hitbox. */
-    private static final double SLIME_SIZE_SCALE = 0.8;
+    private static final double SLIME_SIZE_SCALE = 8;
 
     /** Width and height, in pixels, of the placeholder shape drawn for pickups. */
     private static final int PICKUP_PLACEHOLDER_SIZE = 32;
@@ -168,6 +168,7 @@ public class Engine {
         ironRuler = new IronRuler(IRON_RULER_DAMAGE, IRON_RULER_RANGE, IRON_RULER_COOLDOWN_SECONDS);
         spawnTestEntities();
         renderer = new RaycasterRenderer(RENDER_HEIGHT, FIELD_OF_VIEW);
+        registerSprites(); //must come after renderer
         try {
             Texture wall = Texture.load(WALL_TEXTURE_PATH, 0, 0, WALL_PANEL_SIZE);
             renderer.setTextures(new Texture[]{wall});

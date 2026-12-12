@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Owns every non-player entity and updates, queries, and removes them. The
@@ -125,11 +126,10 @@ public class EntityManager {
         }
     }
 
+    private static final Predicate<Entity> ANY_ENTITY = entity -> true;
+
     /**
-     * Finds the nearest active entity of a given type that a ray strikes. Walls
-     * block the ray, so entities behind a wall are never returned. The type filter
-     * is applied before distance comparison, so an entity of another type in front
-     * (such as a pickup in front of an enemy) does not block the hit.
+     * Finds the nearest active entity of a given type that a ray strikes, with no extra filtering.
      *
      * @param type        attribute or class the entity must be an instance of
      * @param originX     ray origin x coordinate, in tiles
@@ -139,17 +139,37 @@ public class EntityManager {
      * @param maxDistance maximum distance along the ray, in tiles
      * @param <T>         type of the requested attribute
      * @return the nearest struck entity cast to the requested type, or null if none is hit
-     * @throws IllegalArgumentException if both direction components are zero
      */
     public <T> T firstAlongRay(Class<T> type, double originX, double originY,
                                double dirX, double dirY, double maxDistance) {
+        return firstAlongRay(type, originX, originY, dirX, dirY, maxDistance, ANY_ENTITY);
+    }
+
+    /**
+     * Finds the nearest active entity of a given type that a ray strikes and that
+     * the filter accepts. Walls block the ray. Rejected entities are skipped
+     * entirely, so they never shadow an accepted entity behind them.
+     *
+     * @param type        attribute or class the entity must be an instance of
+     * @param originX     ray origin x coordinate, in tiles
+     * @param originY     ray origin y coordinate, in tiles
+     * @param dirX        ray direction x component; must form a unit vector with dirY
+     * @param dirY        ray direction y component; must form a unit vector with dirX
+     * @param maxDistance maximum distance along the ray, in tiles
+     * @param filter      extra condition an entity must satisfy to be considered
+     * @param <T>         type of the requested attribute
+     * @return the nearest accepted entity cast to the requested type, or null if none is hit
+     */
+    public <T> T firstAlongRay(Class<T> type, double originX, double originY,
+                               double dirX, double dirY, double maxDistance,
+                               Predicate<? super Entity> filter) {
         double wallDistance = GridRaycaster.cast(map, originX, originY, dirX, dirY).getDistance();
         double nearestDistance = Math.min(maxDistance, wallDistance);
         Entity nearest = null;
 
         for (int i = 0; i < entities.size(); i++) {
             Entity entity = entities.get(i);
-            if (!entity.isActive() || !type.isInstance(entity)) {
+            if (!entity.isActive() || !type.isInstance(entity) || !filter.test(entity)) {
                 continue;
             }
             double hitDistance = rayHitDistance(entity, originX, originY, dirX, dirY);
@@ -172,7 +192,7 @@ public class EntityManager {
      * @return distance along the ray to the circle's near edge (0 if the origin is
      *         inside the circle), or {@link Double#POSITIVE_INFINITY} on a miss
      */
-    private static double rayHitDistance(Entity entity, double originX, double originY,
+     static double rayHitDistance(Entity entity, double originX, double originY,
                                          double dirX, double dirY) {
         double toX = entity.getX() - originX;
         double toY = entity.getY() - originY;
@@ -195,4 +215,5 @@ public class EntityManager {
         }
         return along - Math.sqrt(radiusSquared - perpendicularSquared);
     }
+
 }

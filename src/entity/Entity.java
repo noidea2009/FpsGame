@@ -107,6 +107,19 @@ public abstract class Entity {
     }
 
     /**
+     * Places the entity at an exact position without any collision check. Intended
+     * for subclasses that resolve their own collision, such as projectiles that
+     * stop precisely at a wall hit point.
+     *
+     * @param newX new world-space x coordinate, in tiles
+     * @param newY new world-space y coordinate, in tiles
+     */
+    protected final void setPosition(double newX, double newY) {
+        x = newX;
+        y = newY;
+    }
+
+    /**
      * Moves the entity by a displacement using sliding wall collision with the
      * entity's own radius. Contact on one axis does not block movement on the other.
      *
