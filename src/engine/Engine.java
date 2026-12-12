@@ -61,7 +61,7 @@ public class Engine {
     private static final String MAP_FILE_PATH = "maps/level1.txt";
 
     /** Filesystem or classpath location of the wall texture loaded at startup. */
-    private static final String WALL_TEXTURE_PATH = "textures/scifiwall_white_s42.png";
+    private static final String WALL_TEXTURE_PATH = "Textures/scifiwall_white_s42.png";
 
     /** Side length, in source pixels, of the panel cropped from the wall texture. */
     private static final int WALL_PANEL_SIZE = 170;
@@ -104,7 +104,7 @@ public class Engine {
     private static final double TEST_PICKUP_OFFSET = 1.0;
     /** Sakuya realted */
     /** Filesystem or classpath location of the knife sprite; the image shows the knife upright, tip pointing up. */
-    private static final String KNIFE_SPRITE_PATH = "textures/knife.png";
+    private static final String KNIFE_SPRITE_PATH = "Textures/knife.png";
 
     /** Drawn knife length divided by its hitbox diameter. */
     private static final double KNIFE_SIZE_SCALE = 2.0;
@@ -129,10 +129,10 @@ public class Engine {
 
 
     /** Filesystem or classpath location of the slime enemy sprite. */
-    private static final String SLIME_SPRITE_PATH = "textures/enemy_1007_slime-0.png";
+    private static final String SLIME_SPRITE_PATH = "Textures/enemy_1007_slime-0.png";
 
     /** Drawn slime width divided by its hitbox diameter; below 1.0 draws the sprite smaller than the hitbox. */
-    private static final double SLIME_SIZE_SCALE = 8;
+    private static final double SLIME_SIZE_SCALE = 3.0;
 
     /** Width and height, in pixels, of the placeholder shape drawn for pickups. */
     private static final int PICKUP_PLACEHOLDER_SIZE = 32;
@@ -411,12 +411,9 @@ public class Engine {
         ironRuler.update(deltaTime);
 
         if (input.isMouseButtonDown(MouseEvent.BUTTON1)) {
-            Damageable target = ironRuler.strike(player, entityManager);
-            if (target != null) {
-                System.out.println("Iron ruler hit " + target.getClass().getSimpleName()
-                        + ": " + target.getHealth() + "/" + target.getMaxHealth() + " HP");
-            }
+            player.throwKnives(entityManager);
         }
+
 
         if (input.wasKeyPressed(INTERACT_KEY)) {
             Interactable used = player.interact(entityManager);

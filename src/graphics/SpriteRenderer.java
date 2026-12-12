@@ -92,6 +92,7 @@ final class SpriteRenderer {
         collectVisible(entities, view);
         for (int i = 0; i < drawCount; i++) {
             drawSprite(i, pixels, width, height, zBuffer, view.projectionScale());
+
         }
         // Entity references are cleared so removed entities are not retained between frames.
         Arrays.fill(drawEntities, 0, drawCount, null);
@@ -250,9 +251,24 @@ final class SpriteRenderer {
         int centerX = (int) ((width / 2.0) * (1.0 + drawLateral[index] / depth));
         int left = centerX - screenWidth / 2;
         int floorY = height / 2 + (int) (0.5 * projectionScale / depth);
+//        if (centerX >= 0 && centerX < width
+//                && floorY >= 0 && floorY < height) {
+//            pixels[floorY * width + centerX] = 0x00FF00;
+//        }
         int lift = (int) (style.heightAboveFloor() * projectionScale / depth);
         // The full-size sprite rests on floorY - lift; a smaller end-on square stays centered on the same point.
         int top = floorY - lift - (fullHeight + screenHeight) / 2;
+//        System.out.printf(
+//                "%s scale=%.2f depth=%.2f x=%.2f y=%.2f floorY=%d top=%d bottom=%d%n",
+//                entity.getClass().getSimpleName(),
+//                style.sizeScale(),
+//                depth,
+//                entity.getX(),
+//                entity.getY(),
+//                floorY,
+//                top,
+//                top + screenHeight
+//        );
 
         Sprite sprite = endOn ? foreshortening.endOnSprite() : style.sprite();
         boolean mirror = !endOn && facing < 0.0;
