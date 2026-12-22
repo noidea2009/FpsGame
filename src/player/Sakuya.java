@@ -6,7 +6,7 @@ import input.InputHandler;
 import map.WorldMap;
 
 /**
- * Yes: Touhou
+ * Yes: Touhou.
  * Playable character who attacks by throwing knives. Movement, rotation, health,
  * and interaction are inherited from {@link Player}. Each throw spawns one
  * {@link ThrowingKnives} at the player's position along the facing direction,
@@ -23,13 +23,13 @@ public class Sakuya extends Player {
     private static final double KNIFE_SPEED = 8.0;
 
     /** Wall bounces each knife survives. */
-    private static final int KNIFE_BOUNCES = 10;
+    private static final int KNIFE_BOUNCES = 3;
 
     /** Targets each knife passes through before the next hit removes it. */
     private static final int KNIFE_PIERCES = 2;
 
     /** Minimum time between two throws, in seconds. */
-    private static final double THROW_COOLDOWN_SECONDS = 0.35;
+    private static final double THROW_COOLDOWN_SECONDS = 0.55;
 
     private double cooldownRemaining;
 
