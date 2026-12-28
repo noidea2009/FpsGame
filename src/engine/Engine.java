@@ -104,7 +104,7 @@ public class Engine {
     private static final double TEST_PICKUP_OFFSET = 1.0;
     /** Sakuya realted */
     /** Filesystem or classpath location of the knife sprite; the image shows the knife upright, tip pointing up. */
-    private static final String KNIFE_SPRITE_PATH = "Textures/knife.png";
+    private static final String KNIFE_SPRITE_PATH = "Textures/knife_blue.png";
 
     /** Drawn knife length divided by its hitbox diameter. */
     private static final double KNIFE_SIZE_SCALE = 2.0;
@@ -382,7 +382,7 @@ public class Engine {
      * Places one enemy and one pickup in front of the spawn point for testing.
      */
     private void spawnTestEntities() {
-        addIfFree(new Enemy(player.getX() + TEST_ENEMY_OFFSET, player.getY(),
+        addIfFree(new Slime(player.getX() + TEST_ENEMY_OFFSET, player.getY(),
                 TEST_ENEMY_HEALTH, TEST_ENEMY_SPEED, TEST_ENEMY_ATTACK_RANGE));
         addIfFree(new Pickup(player.getX() + TEST_PICKUP_OFFSET, player.getY(), "Test pickup"));
     }

@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
+import util.PathFinder;
+
 /**
  * Owns every non-player entity and updates, queries, and removes them. The
  * player is held as a read-only reference typed as {@link Entity}: the player
@@ -27,6 +29,7 @@ public class EntityManager {
     private final List<Entity> entitiesView = Collections.unmodifiableList(entities);
     private final Entity player;
     private final WorldMap map;
+    private final PathFinder pathFinder;
 
     /**
      * Constructs a manager.
@@ -38,6 +41,8 @@ public class EntityManager {
     public EntityManager(Entity player, WorldMap map) {
         this.player = Objects.requireNonNull(player, "player");
         this.map = Objects.requireNonNull(map, "map");
+        this.pathFinder = new PathFinder(map);
+
     }
 
     /**
@@ -56,6 +61,15 @@ public class EntityManager {
      */
     public WorldMap getMap() {
         return map;
+    }
+
+    /**
+     * Returns the path planner shared by all enemies.
+     *
+     * @return the path planner
+     */
+    public PathFinder getPathFinder() {
+        return pathFinder;
     }
 
     /**
@@ -101,6 +115,7 @@ public class EntityManager {
      * @param dt elapsed time since the previous frame, in seconds
      */
     public void update(double dt) {
+        pathFinder.beginFrame();
         // Index loop: entities added during an update are visited without a concurrent-modification error.
         for (int i = 0; i < entities.size(); i++) {
             Entity entity = entities.get(i);
