@@ -1,21 +1,17 @@
 package entity;
 
-/**
- * Entity with health. Holds the health logic once, so the player and every
- * enemy type share it instead of each repeating it. Subclasses react to death by
- * overriding {@link #onDeath()}.
- */
+/** Entity with health. Subclasses react to death by overriding {@link #onDeath()}. */
 public abstract class LivingEntity extends Entity implements Damageable {
 
-    private final int maxHealth;
+    private int maxHealth;
     private int health;
 
     /**
      * Constructs a living entity at full health.
      *
-     * @param x         starting world-space x coordinate, in tiles
-     * @param y         starting world-space y coordinate, in tiles
-     * @param radius    collision radius, in tiles; must be positive
+     * @param x         starting x coordinate, in tiles
+     * @param y         starting y coordinate, in tiles
+     * @param radius    collision radius, in tiles
      * @param maxHealth maximum and starting health; must be positive
      * @throws IllegalArgumentException if the radius or maximum health is not positive
      */
@@ -28,42 +24,25 @@ public abstract class LivingEntity extends Entity implements Damageable {
         this.health = maxHealth;
     }
 
-    /**
-     * Returns the current health.
-     *
-     * @return health points, never negative
-     */
+    /** {@inheritDoc} */
     @Override
     public final int getHealth() {
         return health;
     }
 
-    /**
-     * Returns the maximum health.
-     *
-     * @return maximum health points
-     */
+    /** {@inheritDoc} */
     @Override
     public final int getMaxHealth() {
         return maxHealth;
     }
 
-    /**
-     * Reports whether health remains.
-     *
-     * @return true if health is above zero
-     */
+    /** {@inheritDoc} */
     @Override
     public final boolean isAlive() {
         return health > 0;
     }
 
-    /**
-     * Reduces health, clamped at zero, and triggers {@link #onDeath()} once when
-     * health reaches zero. Non-positive amounts and damage to a dead entity are ignored.
-     *
-     * @param amount health points to remove
-     */
+    /** {@inheritDoc} */
     @Override
     public final void takeDamage(int amount) {
         if (amount <= 0 || !isAlive()) {
@@ -76,8 +55,32 @@ public abstract class LivingEntity extends Entity implements Damageable {
     }
 
     /**
-     * Called exactly once when health reaches zero. The default does nothing.
+     * Restores health up to the maximum. Dead entities are not revived.
+     *
+     * @param amount health points to restore
      */
+    public final void heal(int amount) {
+        if (amount > 0 && isAlive()) {
+            health = Math.min(maxHealth, health + amount);
+        }
+    }
+
+    /**
+     * Changes the maximum health. An increase also raises current health by the
+     * same amount; a decrease caps it.
+     *
+     * @param newMax new maximum; must be positive
+     */
+    protected final void setMaxHealth(int newMax) {
+        if (newMax <= 0) {
+            throw new IllegalArgumentException("Maximum health must be positive.");
+        }
+        int gain = Math.max(0, newMax - maxHealth);
+        maxHealth = newMax;
+        health = Math.min(newMax, health + gain);
+    }
+
+    /** Called once when health reaches zero. The default does nothing. */
     protected void onDeath() {
     }
 }

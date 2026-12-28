@@ -15,7 +15,8 @@ import java.awt.event.KeyEvent;
 import java.awt.image.BufferStrategy;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-
+import item.*;
+import player.*;
 import player.Sakuya;
 import util.CollisionDetector;
 import java.awt.event.MouseEvent;
@@ -93,15 +94,11 @@ public class Engine {
 
     /** entity related */
     private static final int INTERACT_KEY = KeyEvent.VK_E;
-    private static final int IRON_RULER_DAMAGE = 10;
-    private static final double IRON_RULER_RANGE = 2.0;
-    private static final double IRON_RULER_COOLDOWN_SECONDS = 0.4;
     private static final int TEST_ENEMY_HEALTH = 30;
     private static final double TEST_ENEMY_SPEED = 1.5;
     private static final double TEST_ENEMY_ATTACK_RANGE = 1.0;
     /** Distances, in tiles, ahead of the spawn point at which test entities are placed. */
     private static final double TEST_ENEMY_OFFSET = 2.0;
-    private static final double TEST_PICKUP_OFFSET = 1.0;
     /** Sakuya realted */
     /** Filesystem or classpath location of the knife sprite; the image shows the knife upright, tip pointing up. */
     private static final String KNIFE_SPRITE_PATH = "Textures/knife_blue.png";
@@ -125,7 +122,6 @@ public class Engine {
     private static final int KNIFE_END_ON_COLOR = 0x808080;
 
     private EntityManager entityManager;
-    private IronRuler ironRuler;
 
 
     /** Filesystem or classpath location of the slime enemy sprite. */
@@ -178,7 +174,6 @@ public class Engine {
                 PLAYER_ROTATION_SPEED
         );
         entityManager = new EntityManager(player, map);
-        ironRuler = new IronRuler(IRON_RULER_DAMAGE, IRON_RULER_RANGE, IRON_RULER_COOLDOWN_SECONDS);
         spawnTestEntities();
         renderer = new RaycasterRenderer(RENDER_HEIGHT, FIELD_OF_VIEW);
         registerSprites(); //must come after renderer
@@ -384,8 +379,12 @@ public class Engine {
     private void spawnTestEntities() {
         addIfFree(new Slime(player.getX() + TEST_ENEMY_OFFSET, player.getY(),
                 TEST_ENEMY_HEALTH, TEST_ENEMY_SPEED, TEST_ENEMY_ATTACK_RANGE));
-        addIfFree(new Pickup(player.getX() + TEST_PICKUP_OFFSET, player.getY(), "Test pickup"));
-    }
+        double x = player.getX();
+        double y = player.getY();
+        addIfFree(new ItemPickup(x + 1, y, new AttackModeItem("Blade", AttackMode.MELEE)));
+        addIfFree(new ItemPickup(x, y + 1, new EquipmentItem(new Equipment("Swift boots",
+                java.util.Map.of(StatType.MOVE_SPEED, 0.10)))));
+        addIfFree(new ItemPickup(x + 1, y + 1, new HealItem("Medkit", 25)));}
 
     /**
      * Adds an entity only if its position is free of walls.
@@ -402,17 +401,14 @@ public class Engine {
     }
 
     /**
-     * Applies the iron ruler (left mouse, held) and interaction (interact key).
      * Results are printed to the console while no HUD exists.
      *
      * @param deltaTime elapsed time since the previous frame, in seconds
      */
     private void handlePlayerActions(double deltaTime) {
-        ironRuler.update(deltaTime);
 
         if (input.isMouseButtonDown(MouseEvent.BUTTON1)) {
-            player.throwKnives(entityManager);
-        }
+            player.attack(entityManager);        }
 
 
         if (input.wasKeyPressed(INTERACT_KEY)) {
@@ -539,7 +535,10 @@ public class Engine {
     private void drawFrame(Graphics2D graphics) {
         renderer.render(graphics, player, map, entityManager.getEntities(),
                 canvas.getWidth(), canvas.getHeight());
-
+        double swing = player.getSwingProgress();
+        if (swing >= 0) {
+            MeleeOverlay.draw(graphics, swing, player.getMeleeColor(), canvas.getWidth(), canvas.getHeight());
+        }
         if (paused) {
             renderPauseOverlay(graphics);
         }

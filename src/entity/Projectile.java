@@ -167,7 +167,7 @@ public abstract class Projectile extends Entity {
      * @param victim entity that was struck; must implement {@link Damageable}
      * @return true if the projectile was deactivated by this hit
      */
-    private boolean applyHit(Entity victim) {
+    protected boolean applyHit(Entity victim) {
         ((Damageable) victim).takeDamage(damage);
         if (piercesLeft > 0) {
             piercesLeft--;
@@ -203,7 +203,7 @@ public abstract class Projectile extends Entity {
      * @param entity candidate entity
      * @return true if the entity is a valid target
      */
-    private boolean isValidTarget(Entity entity) {
+    protected boolean isValidTarget(Entity entity) {
         if (entity == owner || !(entity instanceof Damageable)) {
             return false;
         }
