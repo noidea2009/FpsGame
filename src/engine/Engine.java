@@ -20,6 +20,7 @@ import player.*;
 import player.Sakuya;
 import util.CollisionDetector;
 import java.awt.event.MouseEvent;
+import java.util.Map;
 
 /**
  * Main game engine.
@@ -138,7 +139,10 @@ public class Engine {
 
     /** Drawn pickup width divided by its hitbox diameter. */
     private static final double PICKUP_SIZE_SCALE = 1.0;
-    /**
+
+    // Imports: graphics.* is already present; add java.util.Map and java.awt.Color if missing.
+    private static final Map<Class<? extends Player>, MeleeOverlay> MELEE_OVERLAYS = Map.of(
+            Sakuya.class, new FrameSequenceOverlay("Textures/sakuya_melee", 10));    /**
      * Creates the engine, loading the map and textures and wiring up input.
      *
      * @param canvas rendering surface that also receives keyboard and mouse input
@@ -537,7 +541,8 @@ public class Engine {
                 canvas.getWidth(), canvas.getHeight());
         double swing = player.getSwingProgress();
         if (swing >= 0) {
-            MeleeOverlay.draw(graphics, swing, player.getMeleeColor(), canvas.getWidth(), canvas.getHeight());
+            MELEE_OVERLAYS.get(player.getClass())
+                    .draw(graphics, swing, canvas.getWidth(), canvas.getHeight());
         }
         if (paused) {
             renderPauseOverlay(graphics);

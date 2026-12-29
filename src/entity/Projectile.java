@@ -169,6 +169,10 @@ public abstract class Projectile extends Entity {
      */
     protected boolean applyHit(Entity victim) {
         ((Damageable) victim).takeDamage(damage);
+        System.out.println(
+                "HIT: " + victim.getClass().getSimpleName()
+                        + " | Damage: " + damage
+        );
         if (piercesLeft > 0) {
             piercesLeft--;
             piercedTargets[piercedCount++] = victim;
