@@ -3,12 +3,19 @@ package item;
 import player.Player;
 
 /**
- * Consumable that restores health without using an equipment slot.
+ * Consumable that restores health.
  *
  * @param name   display name
+ * @param info   display details
  * @param amount health points restored
  */
-public record HealItem(String name, int amount) implements Item {
+public record HealItem(String name, ItemInfo info, int amount) implements Item {
+
+    /** {@inheritDoc} */
+    @Override
+    public ItemCategory category() {
+        return ItemCategory.CONSUMABLE;
+    }
 
     /** {@inheritDoc} */
     @Override

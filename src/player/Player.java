@@ -14,6 +14,8 @@ import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.util.concurrent.ThreadLocalRandom;
 
+import inventory.Inventory;
+import inventory.ItemStack;
 /**
  * Base class for playable characters: position, facing, movement, equipment,
  * and attacking. Subclasses supply the projectile and weapon color. All
@@ -29,6 +31,12 @@ public abstract class Player extends LivingEntity {
      */
     protected record AttackProfile(int damage, double cooldownSeconds) {
     }
+    /** Inventory slot count at the start of the game. */
+    private static final int INVENTORY_SLOTS = 8;
+    /** Largest slot count reachable with bags. */
+    private static final int MAX_INVENTORY_SLOTS = 40;
+
+    private final Inventory inventory = new Inventory(INVENTORY_SLOTS, MAX_INVENTORY_SLOTS);
 
     private static final double MOUSE_ROTATION_SENSITIVITY = 0.005;
     private static final int DEFAULT_MAX_HEALTH = 100;
@@ -270,4 +278,29 @@ public abstract class Player extends LivingEntity {
     public double getSwingProgress() {
         return swingRemaining > 0.0 ? 1.0 - swingRemaining / SWING_SECONDS : -1.0;
     }
+    /**
+     * Returns the carried items.
+     *
+     * @return player inventory
+     */
+    public Inventory getInventory() {
+        return inventory;
+    }
+
+    /**
+     * Uses one unit of the item in a slot, if it would have an effect.
+     *
+     * @param slot inventory slot index
+     * @return true if the item was used
+     */
+    public boolean useItem(int slot) {
+        ItemStack stack = inventory.get(slot);
+        if (stack == null || !stack.item().canApply(this)) {
+            return false;
+        }
+        inventory.removeOne(slot);
+        stack.item().applyTo(this);
+        return true;
+    }
 }
+

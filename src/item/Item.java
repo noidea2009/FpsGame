@@ -2,8 +2,11 @@ package item;
 
 import player.Player;
 
-/** Effect granted to a player by collecting an {@link ItemPickup}. */
+/** Collectible thing that is stored in the inventory and applied on use. */
 public interface Item {
+
+    /** Stack limit of items without a limit of their own. */
+    int DEFAULT_MAX_STACK = 20;
 
     /**
      * Returns the display name.
@@ -13,9 +16,32 @@ public interface Item {
     String name();
 
     /**
-     * Reports whether the item would currently have an effect and can be taken.
+     * Returns the display details.
      *
-     * @param player collecting player
+     * @return description and icon path
+     */
+    ItemInfo info();
+
+    /**
+     * Returns the item kind.
+     *
+     * @return category
+     */
+    ItemCategory category();
+
+    /**
+     * Returns the most units one slot can hold.
+     *
+     * @return stack limit
+     */
+    default int maxStack() {
+        return DEFAULT_MAX_STACK;
+    }
+
+    /**
+     * Reports whether using the item would have an effect.
+     *
+     * @param player using player
      * @return true if {@link #applyTo(Player)} may be called
      */
     boolean canApply(Player player);
@@ -23,7 +49,7 @@ public interface Item {
     /**
      * Applies the effect.
      *
-     * @param player collecting player
+     * @param player using player
      */
     void applyTo(Player player);
 }

@@ -4,16 +4,29 @@ import player.Equipment;
 import player.Player;
 
 /**
- * Item that occupies an equipment slot and grants permanent stat bonuses.
+ * Item that grants stat bonuses while equipped.
  *
  * @param equipment equipment added to the player
+ * @param info      display details
  */
-public record EquipmentItem(Equipment equipment) implements Item {
+public record EquipmentItem(Equipment equipment, ItemInfo info) implements Item {
 
     /** {@inheritDoc} */
     @Override
     public String name() {
         return equipment.name();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public ItemCategory category() {
+        return ItemCategory.EQUIPMENT;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public int maxStack() {
+        return 1;
     }
 
     /** {@inheritDoc} */

@@ -4,7 +4,7 @@ import entity.Entity;
 import entity.Pickup;
 import player.Player;
 
-/** World pickup carrying an {@link Item}. Uses the sprite registered for {@link Pickup}. */
+/** World pickup that moves its {@link Item} into the player's inventory. */
 public class ItemPickup extends Pickup {
 
     private final Item item;
@@ -14,7 +14,7 @@ public class ItemPickup extends Pickup {
      *
      * @param x    world-space x coordinate, in tiles
      * @param y    world-space y coordinate, in tiles
-     * @param item item granted on interaction
+     * @param item item collected on interaction
      */
     public ItemPickup(double x, double y, Item item) {
         super(x, y, item.name());
@@ -24,13 +24,15 @@ public class ItemPickup extends Pickup {
     /** {@inheritDoc} */
     @Override
     public boolean canInteract(Entity actor) {
-        return super.canInteract(actor) && actor instanceof Player player && item.canApply(player);
+        return super.canInteract(actor) && actor instanceof Player player
+                && player.getInventory().canAdd(item);
     }
 
     /** {@inheritDoc} */
     @Override
     public void interact(Entity actor) {
-        item.applyTo((Player) actor);
-        super.interact(actor);
+        if (((Player) actor).getInventory().add(item)) {
+            super.interact(actor);
+        }
     }
 }
