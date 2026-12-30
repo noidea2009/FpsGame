@@ -140,6 +140,9 @@ public class Engine {
     /** Drawn pickup width divided by its hitbox diameter. */
     private static final double PICKUP_SIZE_SCALE = 1.0;
 
+    private static final String HEAL_SPRITE_PATH = "Textures/heal.png";
+
+    private static final double HEAL_SIZE_SCALE = 1.0;
     // Imports: graphics.* is already present; add java.util.Map and java.awt.Color if missing.
     private static final Map<Class<? extends Player>, MeleeOverlay> MELEE_OVERLAYS = Map.of(
             Sakuya.class, new FrameSequenceOverlay("Textures/sakuya_melee", 10));    /**
@@ -388,7 +391,7 @@ public class Engine {
         addIfFree(new ItemPickup(x + 1, y, new AttackModeItem("Blade", AttackMode.MELEE)));
         addIfFree(new ItemPickup(x, y + 1, new EquipmentItem(new Equipment("Swift boots",
                 java.util.Map.of(StatType.MOVE_SPEED, 0.10)))));
-        addIfFree(new ItemPickup(x + 1, y + 1, new HealItem("Medkit", 25)));}
+        addIfFree(new HealPickup(x + 1, y + 1, new HealItem("Medkit", 25)));}
 
     /**
      * Adds an entity only if its position is free of walls.
@@ -512,24 +515,46 @@ public class Engine {
      */
     private void registerSprites() {
         SpriteRegistry sprites = renderer.getSpriteRegistry();
-        try {
-            sprites.register(Enemy.class, Sprite.load(SLIME_SPRITE_PATH), SLIME_SIZE_SCALE);
-            sprites.register(ThrowingKnives.class, new SpriteStyle(
-                    Sprite.load(KNIFE_SPRITE_PATH).rotatedClockwise(),
-                    KNIFE_SIZE_SCALE,
-                    KNIFE_HEIGHT_ABOVE_FLOOR,
-                    new SpriteStyle.Foreshortening(
-                            Sprite.square(KNIFE_END_ON_SIZE, KNIFE_END_ON_COLOR),
-                            KNIFE_END_ON_THRESHOLD,
-                            KNIFE_END_ON_SCALE)));
-        } catch (IOException e) {
-            throw new UncheckedIOException("Failed to read a sprite image.", e);
-        }
-        sprites.register(Pickup.class,
-                Sprite.diamond(PICKUP_PLACEHOLDER_SIZE, PICKUP_PLACEHOLDER_COLOR),
-                PICKUP_SIZE_SCALE);
-    }
 
+        try {
+            sprites.register(
+                    Enemy.class,
+                    Sprite.load(SLIME_SPRITE_PATH),
+                    SLIME_SIZE_SCALE
+            );
+
+            sprites.register(
+                    ThrowingKnives.class,
+                    new SpriteStyle(
+                            Sprite.load(KNIFE_SPRITE_PATH).rotatedClockwise(),
+                            KNIFE_SIZE_SCALE,
+                            KNIFE_HEIGHT_ABOVE_FLOOR,
+                            new SpriteStyle.Foreshortening(
+                                    Sprite.square(KNIFE_END_ON_SIZE, KNIFE_END_ON_COLOR),
+                                    KNIFE_END_ON_THRESHOLD,
+                                    KNIFE_END_ON_SCALE
+                            )
+                    )
+            );
+
+            sprites.register(
+                    HealPickup.class,
+                    Sprite.load(HEAL_SPRITE_PATH),
+                    HEAL_SIZE_SCALE
+            );
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(
+                    "Failed to read a sprite image.", e
+            );
+        }
+
+        sprites.register(
+                Pickup.class,
+                Sprite.diamond(PICKUP_PLACEHOLDER_SIZE, PICKUP_PLACEHOLDER_COLOR),
+                PICKUP_SIZE_SCALE
+        );
+    }
     /**
      * Draws the world, and the pause overlay when paused. The renderer
      * covers the whole canvas, so no separate clear is needed.
