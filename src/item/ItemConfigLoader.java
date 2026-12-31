@@ -111,7 +111,7 @@ public final class ItemConfigLoader {
         try {
             String name = required(fields, "name");
             String description = fields.getOrDefault("description", "");
-            String iconPath = fields.getOrDefault("icon", "").replace('\\\\', '/');
+            String iconPath = fields.getOrDefault("icon", "").replace('\\', '/');
             ItemInfo info = new ItemInfo(description, iconPath);
             String category = required(fields, "category").toLowerCase(Locale.ROOT);
             Item item = switch (category) {
