@@ -33,7 +33,7 @@ public final class InventoryEquipmentUI {
 
     /** A read-only description of one inventory or equipment slot. */
     public record SlotView(Item item, int quantity, String name, String description,
-                           String iconPath, String category, String rarity) { }
+                           String iconPath, String category, boolean usable) { }
 
     /** Immutable state copied from the game thread for Swing presentation. */
     public record Snapshot(List<SlotView> inventory, Map<EquipmentSlot, SlotView> equipment,
@@ -141,11 +141,11 @@ public final class InventoryEquipmentUI {
 
     private void installWindowShortcuts(JFrame frame) {
         JRootPane root = frame.getRootPane();
-        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("I"), "toggleInventory");
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("pressed I"), "toggleInventory");
         root.getActionMap().put("toggleInventory", new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent event) { toggleInventory(snapshot); }
         });
-        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("C"), "toggleEquipment");
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("pressed C"), "toggleEquipment");
         root.getActionMap().put("toggleEquipment", new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent event) { toggleEquipment(snapshot); }
         });
@@ -199,7 +199,7 @@ public final class InventoryEquipmentUI {
         JPopupMenu menu = new JPopupMenu();
         if (view != null) {
             JMenuItem use = new JMenuItem("Use");
-            use.setEnabled(view.item().category() == item.ItemCategory.CONSUMABLE);
+            use.setEnabled(view.item().category() == item.ItemCategory.CONSUMABLE && view.usable());
             use.addActionListener(event -> commandSink.accept(new Command(Command.Kind.USE, index, -1, null)));
             menu.add(use);
             if (view.item() instanceof EquipmentItem equipmentItem) {
@@ -238,7 +238,7 @@ public final class InventoryEquipmentUI {
         top.add(new JLabel(IconCache.icon(view.iconPath())), BorderLayout.WEST);
         JPanel names = panel(new GridLayout(0, 1));
         names.add(heading(view.name()));
-        names.add(label(view.rarity() + " • " + view.category()));
+        names.add(label(view.category()));
         top.add(names, BorderLayout.CENTER);
         details.add(top, BorderLayout.NORTH);
         JTextArea description = new JTextArea(view.description());
@@ -301,6 +301,7 @@ public final class InventoryEquipmentUI {
         stats.add(label(snapshot.health() + " / " + snapshot.maxHealth()));
         for (StatType type : StatType.values()) {
             double value = snapshot.bonuses().getOrDefault(type, 0.0);
+            if (type == StatType.DAMAGE_REDUCTION) value = Math.min(0.75, value);
             stats.add(label(statLabel(type)));
             boolean wholeAmount = type == StatType.FLAT_DAMAGE || type == StatType.PIERCE || type == StatType.BOUNCE;
             stats.add(label(wholeAmount ? String.format("%+.0f", value) : String.format("%+.0f%%", value * 100.0)));
@@ -391,7 +392,10 @@ public final class InventoryEquipmentUI {
                         image = ImageIO.read(stream);
                     }
                     if (image == null) return PLACEHOLDER;
-                    Image scaled = image.getScaledInstance(ICON_SIZE, ICON_SIZE, Image.SCALE_SMOOTH);
+                    double scale = Math.min((double) ICON_SIZE / image.getWidth(), (double) ICON_SIZE / image.getHeight());
+                    int width = Math.max(1, (int) Math.round(image.getWidth() * scale));
+                    int height = Math.max(1, (int) Math.round(image.getHeight() * scale));
+                    Image scaled = image.getScaledInstance(width, height, Image.SCALE_SMOOTH);
                     return new ImageIcon(scaled);
                 } catch (IOException | RuntimeException exception) {
                     return PLACEHOLDER;

@@ -484,7 +484,7 @@ public class Engine {
         String description = item.info() == null ? "" : item.info().description();
         String iconPath = item.info() == null ? "" : item.info().iconPath();
         return new InventoryEquipmentUI.SlotView(item, quantity, item.name(), description,
-                iconPath, item.category().name(), "Common");
+                iconPath, item.category().name(), item.canApply(player));
     }
 
     /**
