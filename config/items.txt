@@ -4,7 +4,7 @@ name: Blade
 category: weapon
 description: Switches attacks to melee.
 attack_mode: melee
-icon: Textures/5.png
+icon: Textures\Sakuya_melee\5.png
 
 [iron_sword]
 name: Iron Sword
@@ -31,7 +31,7 @@ category: armor
 slot: boots
 description: Increases movement speed.
 move_speed: 1.1
-icon: Textures/boots.png
+icon: Textures\boots.png
 
 # Consumables
 [medkit]
