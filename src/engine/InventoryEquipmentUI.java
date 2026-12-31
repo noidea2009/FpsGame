@@ -398,6 +398,7 @@ public final class InventoryEquipmentUI {
                     Image scaled = image.getScaledInstance(width, height, Image.SCALE_SMOOTH);
                     return new ImageIcon(scaled);
                 } catch (IOException | RuntimeException exception) {
+                    System.err.println("Unable to load item icon '" + key + "': " + exception.getMessage());
                     return PLACEHOLDER;
                 }
             });

@@ -74,8 +74,6 @@ public class Engine {
     private static final double TEST_ENEMY_SPEED = 1.5;
     private static final double TEST_ENEMY_ATTACK_RANGE = 1.0;
     private static final double TEST_ENEMY_OFFSET = 2.0;
-    private static final int TEST_HEAL_AMOUNT = 25;
-    private static final int TEST_BAG_SLOTS = 4;
 
     // ---- Sprite sizing ----
 
@@ -109,6 +107,8 @@ public class Engine {
     private RaycasterRenderer renderer;
     private InputHandler input;
     private EntityManager entityManager;
+    /** Item definitions loaded once from config/items.txt. */
+    private Map<String, Item> configuredItems;
 
     private final ConcurrentLinkedQueue<InventoryEquipmentUI.Command> uiCommands = new ConcurrentLinkedQueue<>();
     private InventoryEquipmentUI inventoryUi;
@@ -149,6 +149,12 @@ public class Engine {
         player = new Sakuya(mapData.spawnX(), mapData.spawnY(),
                 PLAYER_START_ANGLE, PLAYER_MOVE_SPEED, PLAYER_ROTATION_SPEED);
         entityManager = new EntityManager(player, map);
+        try {
+            configuredItems = ItemConfigLoader.load();
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Failed to load item definitions: "
+                    + ItemConfigLoader.DEFAULT_CONFIG_PATH, exception);
+        }
         spawnTestEntities();
         renderer = new RaycasterRenderer(RENDER_HEIGHT, FIELD_OF_VIEW);
         registerSprites();
@@ -307,29 +313,31 @@ public class Engine {
         addIfFree(new Slime(x + TEST_ENEMY_OFFSET, y,
                 TEST_ENEMY_HEALTH, TEST_ENEMY_SPEED, TEST_ENEMY_ATTACK_RANGE));
 
-        // Temporary test equipment, to be replaced by the config loader.
-        addIfFree(new ItemPickup(x + 1, y, new EquipmentItem(
-                new Equipment("Blade", EquipmentSlot.MAIN_HAND, AttackMode.MELEE, Map.of()),
-                new ItemInfo("Switches attacks to melee.", ""))));
-        addIfFree(new ItemPickup(x + 1, y - 1, new EquipmentItem(
-                new Equipment("Iron Sword", EquipmentSlot.MAIN_HAND, AttackMode.MELEE,
-                        Map.of(StatType.FLAT_DAMAGE, 10.0, StatType.DAMAGE, 0.10)),
-                new ItemInfo("A plain iron sword.", ""))));
-        addIfFree(new ItemPickup(x - 1, y + 1, new EquipmentItem(
-                new Equipment("Leather Vest", EquipmentSlot.CHEST,
-                        Map.of(StatType.DAMAGE_REDUCTION, 0.10, StatType.MAX_HEALTH, 0.20)),
-                new ItemInfo("Light protection.", ""))));
-        addIfFree(new ItemPickup(x, y + 1, new EquipmentItem(
-                new Equipment("Swift boots", EquipmentSlot.BOOTS, Map.of(StatType.MOVE_SPEED, 0.10)),
-                new ItemInfo("+10% movement speed.", ""))));
+        addIfFree(new ItemPickup(x + 1, y, configuredItem("blade")));
+        addIfFree(new ItemPickup(x + 1, y - 1, configuredItem("iron_sword")));
+        addIfFree(new ItemPickup(x - 1, y + 1, configuredItem("leather_vest")));
+        addIfFree(new ItemPickup(x, y + 1, configuredItem("swift_boots")));
 
-        HealItem medkit = new HealItem("Medkit",
-                new ItemInfo("Restores " + TEST_HEAL_AMOUNT + " health.", ""), TEST_HEAL_AMOUNT);
+        HealItem medkit = (HealItem) configuredItem("medkit");
         addIfFree(new HealPickup(x + 1, y + 1, medkit));
         addIfFree(new HealPickup(x, y - 1, medkit));
 
-        addIfFree(new ItemPickup(x - 1, y, new BagItem("Satchel",
-                new ItemInfo("Adds " + TEST_BAG_SLOTS + " inventory slots.", ""), TEST_BAG_SLOTS)));
+        addIfFree(new ItemPickup(x - 1, y, configuredItem("satchel")));
+    }
+
+    /**
+     * Retrieves a required item definition loaded from config/items.txt.
+     *
+     * @param id section identifier in the item configuration
+     * @return configured item
+     * @throws IllegalStateException if the definition is missing
+     */
+    private Item configuredItem(String id) {
+        Item item = configuredItems.get(id);
+        if (item == null) {
+            throw new IllegalStateException("Missing item definition: [" + id + "]");
+        }
+        return item;
     }
 
     /**
