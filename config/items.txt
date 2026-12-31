@@ -1,0 +1,50 @@
+# Weapons
+[blade]
+name: Blade
+category: weapon
+description: Switches attacks to melee.
+attack_mode: melee
+icon: Textures/5.png
+
+[iron_sword]
+name: Iron Sword
+category: weapon
+description: A plain iron sword.
+attack_mode: melee
+dmg: 10
+attk: 1.1
+icon: Textures\fc1449.png
+
+# Armor
+[leather_vest]
+name: Leather Vest
+category: armor
+slot: chest
+description: Light protection.
+dmg_reduction: 10%
+max_hp: 1.2
+icon: Textures\fc1818.png
+
+[swift_boots]
+name: Swift Boots
+category: armor
+slot: boots
+description: Increases movement speed.
+move_speed: 1.1
+icon: Textures/boots.png
+
+# Consumables
+[medkit]
+name: Medkit
+category: consumable
+description: Restores health.
+heal: 25
+icon: Textures\fc265.png
+
+# Bags
+[satchel]
+name: Satchel
+category: bag
+description: Adds inventory space.
+slots: 4
+icon: Textures\fc1.png

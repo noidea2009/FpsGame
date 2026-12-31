@@ -6,6 +6,8 @@ import entity.LivingEntity;
 import entity.MeleeStrike;
 import entity.Projectile;
 import input.InputHandler;
+import inventory.Inventory;
+import inventory.ItemStack;
 import map.WorldMap;
 import util.CollisionDetector;
 import util.Vector2D;
@@ -14,12 +16,10 @@ import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.util.concurrent.ThreadLocalRandom;
 
-import inventory.Inventory;
-import inventory.ItemStack;
 /**
- * Base class for playable characters: position, facing, movement, equipment,
- * and attacking. Subclasses supply the projectile and weapon color. All
- * positions and distances are in tiles.
+ * Base class for playable characters: position, facing, movement, inventory,
+ * equipment, and attacking. Subclasses supply the projectile and weapon color.
+ * All positions and distances are in tiles.
  */
 public abstract class Player extends LivingEntity {
 
@@ -31,27 +31,27 @@ public abstract class Player extends LivingEntity {
      */
     protected record AttackProfile(int damage, double cooldownSeconds) {
     }
+
     /** Inventory slot count at the start of the game. */
     private static final int INVENTORY_SLOTS = 8;
     /** Largest slot count reachable with bags. */
     private static final int MAX_INVENTORY_SLOTS = 40;
-
-    private final Inventory inventory = new Inventory(INVENTORY_SLOTS, MAX_INVENTORY_SLOTS);
-
     private static final double MOUSE_ROTATION_SENSITIVITY = 0.005;
     private static final int DEFAULT_MAX_HEALTH = 100;
     private static final double INTERACTION_RANGE = 1.5;
     private static final double CRIT_MULTIPLIER = 2.0;
+    private static final double MAX_DAMAGE_REDUCTION = 0.75;
     /** Duration of the melee swing animation, in seconds. */
     private static final double SWING_SECONDS = 0.2;
 
+    private final Inventory inventory = new Inventory(INVENTORY_SLOTS, MAX_INVENTORY_SLOTS);
     private final PlayerStats stats = new PlayerStats();
+    private final EquipmentManager equipment = new EquipmentManager(inventory, stats, this::applyMaxHealth);
     private final AttackProfile ranged;
     private final AttackProfile melee;
     private final double baseMoveSpeed;
     private final double rotationSpeed;
 
-    private AttackMode attackMode = AttackMode.RANGED;
     private double directionAngle;
     private double cooldownRemaining;
     private double swingRemaining;
@@ -117,9 +117,9 @@ public abstract class Player extends LivingEntity {
         if (cooldownRemaining > 0.0) {
             return false;
         }
-        boolean isMelee = attackMode == AttackMode.MELEE;
+        boolean isMelee = getAttackMode() == AttackMode.MELEE;
         AttackProfile profile = isMelee ? melee : ranged;
-        cooldownRemaining = profile.cooldownSeconds() / (1.0 + stats.bonus(StatType.ATTACK_SPEED));
+        cooldownRemaining = profile.cooldownSeconds() / stats.scaled(StatType.ATTACK_SPEED, 1.0);
         int damage = rollDamage(profile.damage());
 
         if (isMelee) {
@@ -132,27 +132,29 @@ public abstract class Player extends LivingEntity {
     }
 
     /**
-     * Applies the damage bonus and rolls for a critical hit.
+     * Computes base damage plus multiplied weapon damage, then rolls for a
+     * critical hit. Enemy defense is not applied.
      *
-     * @param base unmodified damage
+     * @param base unmodified player damage
      * @return final damage, at least 1
      */
     private int rollDamage(int base) {
-        double damage = stats.scaled(StatType.DAMAGE, base);
+        double damage = base + stats.scaled(StatType.DAMAGE, stats.bonus(StatType.FLAT_DAMAGE));
         if (ThreadLocalRandom.current().nextDouble() < stats.bonus(StatType.CRIT_CHANCE)) {
             damage *= CRIT_MULTIPLIER;
         }
         return Math.max(1, (int) Math.round(damage));
     }
 
-    /**
-     * Adds equipment and updates maximum health.
-     *
-     * @param piece equipment to carry
-     * @throws IllegalStateException if every slot is full
-     */
-    public void equip(Equipment piece) {
-        stats.add(piece);
+    /** {@inheritDoc} */
+    @Override
+    protected int reduceDamage(int amount) {
+        double reduction = Math.min(MAX_DAMAGE_REDUCTION, stats.bonus(StatType.DAMAGE_REDUCTION));
+        return Math.max(1, (int) Math.round(amount * (1.0 - reduction)));
+    }
+
+    /** Updates maximum health from the current bonuses. */
+    private void applyMaxHealth() {
         setMaxHealth((int) Math.round(stats.scaled(StatType.MAX_HEALTH, DEFAULT_MAX_HEALTH)));
     }
 
@@ -171,6 +173,22 @@ public abstract class Player extends LivingEntity {
         }
         target.interact(this);
         return target;
+    }
+
+    /**
+     * Uses one unit of the item in a slot, if it would have an effect.
+     *
+     * @param slot inventory slot index
+     * @return true if the item was used
+     */
+    public boolean useItem(int slot) {
+        ItemStack stack = inventory.get(slot);
+        if (stack == null || !stack.item().canApply(this)) {
+            return false;
+        }
+        inventory.removeOne(slot);
+        stack.item().applyTo(this);
+        return true;
     }
 
     /**
@@ -244,7 +262,7 @@ public abstract class Player extends LivingEntity {
     }
 
     /**
-     * Returns equipment and bonuses.
+     * Returns the summed equipment bonuses.
      *
      * @return player stats
      */
@@ -252,32 +270,6 @@ public abstract class Player extends LivingEntity {
         return stats;
     }
 
-    /**
-     * Returns the active attack mode.
-     *
-     * @return attack mode
-     */
-    public AttackMode getAttackMode() {
-        return attackMode;
-    }
-
-    /**
-     * Replaces the active attack mode.
-     *
-     * @param mode new attack mode
-     */
-    public void setAttackMode(AttackMode mode) {
-        attackMode = mode;
-    }
-
-    /**
-     * Returns how far the melee swing animation has advanced.
-     *
-     * @return value in [0, 1), or -1 when no swing is active
-     */
-    public double getSwingProgress() {
-        return swingRemaining > 0.0 ? 1.0 - swingRemaining / SWING_SECONDS : -1.0;
-    }
     /**
      * Returns the carried items.
      *
@@ -288,19 +280,33 @@ public abstract class Player extends LivingEntity {
     }
 
     /**
-     * Uses one unit of the item in a slot, if it would have an effect.
+     * Returns the equipped items.
      *
-     * @param slot inventory slot index
-     * @return true if the item was used
+     * @return equipment manager
      */
-    public boolean useItem(int slot) {
-        ItemStack stack = inventory.get(slot);
-        if (stack == null || !stack.item().canApply(this)) {
-            return false;
-        }
-        inventory.removeOne(slot);
-        stack.item().applyTo(this);
-        return true;
+    public EquipmentManager getEquipment() {
+        return equipment;
+    }
+
+    /**
+     * Returns the active attack mode, decided by the main hand item.
+     *
+     * @return attack mode
+     */
+    public AttackMode getAttackMode() {
+        return equipment.attackMode();
+    }
+
+    public void setAttackMode(AttackMode mode) {
+
+    }
+
+    /**
+     * Returns how far the melee swing animation has advanced.
+     *
+     * @return value in [0, 1), or -1 when no swing is active
+     */
+    public double getSwingProgress() {
+        return swingRemaining > 0.0 ? 1.0 - swingRemaining / SWING_SECONDS : -1.0;
     }
 }
-

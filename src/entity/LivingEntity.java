@@ -48,10 +48,20 @@ public abstract class LivingEntity extends Entity implements Damageable {
         if (amount <= 0 || !isAlive()) {
             return;
         }
-        health = Math.max(0, health - amount);
+        health = Math.max(0, health - reduceDamage(amount));
         if (health == 0) {
             onDeath();
         }
+    }
+
+    /**
+     * Adjusts incoming damage before it is applied. The default changes nothing.
+     *
+     * @param amount incoming damage; positive
+     * @return damage to apply
+     */
+    protected int reduceDamage(int amount) {
+        return amount;
     }
 
     /**
@@ -66,18 +76,21 @@ public abstract class LivingEntity extends Entity implements Damageable {
     }
 
     /**
-     * Changes the maximum health. An increase also raises current health by the
-     * same amount; a decrease caps it.
+     * Changes the maximum health. Current health of a living entity shifts by
+     * the same amount and stays at least 1.
      *
      * @param newMax new maximum; must be positive
+     * @throws IllegalArgumentException if newMax is not positive
      */
     protected final void setMaxHealth(int newMax) {
         if (newMax <= 0) {
             throw new IllegalArgumentException("Maximum health must be positive.");
         }
-        int gain = Math.max(0, newMax - maxHealth);
+        int change = newMax - maxHealth;
         maxHealth = newMax;
-        health = Math.min(newMax, health + gain);
+        if (isAlive()) {
+            health = Math.max(1, Math.min(newMax, health + change));
+        }
     }
 
     /** Called once when health reaches zero. The default does nothing. */

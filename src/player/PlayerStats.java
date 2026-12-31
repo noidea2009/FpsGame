@@ -1,41 +1,29 @@
 package player;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.Arrays;
 
 /**
- * Carried equipment and the summed bonus per stat. Totals are stored in an array
- * indexed by {@link StatType#ordinal()}, giving constant-time reads without boxing.
+ * Summed equipment bonus per stat, stored in an array indexed by
+ * {@link StatType#ordinal()} for constant-time reads without boxing.
  */
 public final class PlayerStats {
 
-    /** Maximum number of equipment pieces carried at once. */
-    public static final int MAX_SLOTS = 4;
+    /** Smallest total multiplier a stat can be reduced to. */
+    private static final double MIN_MULTIPLIER = 0.1;
 
-    private final List<Equipment> equipment = new ArrayList<>(MAX_SLOTS);
     private final double[] totals = new double[StatType.values().length];
 
-    /**
-     * Reports whether another piece can be carried.
-     *
-     * @return true if a slot is empty
-     */
-    public boolean hasFreeSlot() {
-        return equipment.size() < MAX_SLOTS;
+    /** Resets every bonus to zero. */
+    void clear() {
+        Arrays.fill(totals, 0.0);
     }
 
     /**
-     * Adds a piece and its bonuses.
+     * Adds the bonuses of a piece.
      *
-     * @param piece equipment to add
-     * @throws IllegalStateException if every slot is full
+     * @param piece equipment to count
      */
     void add(Equipment piece) {
-        if (!hasFreeSlot()) {
-            throw new IllegalStateException("No free equipment slot.");
-        }
-        equipment.add(piece);
         piece.bonuses().forEach((stat, amount) -> totals[stat.ordinal()] += amount);
     }
 
@@ -57,15 +45,6 @@ public final class PlayerStats {
      * @return base multiplied by one plus the bonus
      */
     public double scaled(StatType stat, double base) {
-        return base * (1.0 + bonus(stat));
-    }
-
-    /**
-     * Returns the carried equipment.
-     *
-     * @return read-only view of the equipment
-     */
-    public List<Equipment> getEquipment() {
-        return Collections.unmodifiableList(equipment);
+        return base * Math.max(MIN_MULTIPLIER, 1.0 + bonus(stat));
     }
 }

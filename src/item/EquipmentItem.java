@@ -32,12 +32,12 @@ public record EquipmentItem(Equipment equipment, ItemInfo info) implements Item 
     /** {@inheritDoc} */
     @Override
     public boolean canApply(Player player) {
-        return player.getStats().hasFreeSlot();
+        return true;
     }
 
     /** {@inheritDoc} */
     @Override
     public void applyTo(Player player) {
-        player.equip(equipment);
+        player.getEquipment().equip(this);
     }
 }

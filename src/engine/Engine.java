@@ -61,6 +61,7 @@ public class Engine {
     private static final double PLAYER_START_ANGLE = 0.0;
     private static final int INTERACT_KEY = KeyEvent.VK_E;
     private static final int INVENTORY_KEY = KeyEvent.VK_I;
+    private static final int EQUIPMENT_KEY = KeyEvent.VK_C;
     /** Number keys 1 to 9 use the matching inventory slot (temporary test control). */
     private static final int TEST_SLOT_KEY_COUNT = 9;
 
@@ -294,10 +295,20 @@ public class Engine {
         addIfFree(new Slime(x + TEST_ENEMY_OFFSET, y,
                 TEST_ENEMY_HEALTH, TEST_ENEMY_SPEED, TEST_ENEMY_ATTACK_RANGE));
 
-        addIfFree(new ItemPickup(x + 1, y, new AttackModeItem("Blade",
-                new ItemInfo("Switches attacks to melee.", ""), AttackMode.MELEE)));
+        // Temporary test equipment, to be replaced by the config loader.
+        addIfFree(new ItemPickup(x + 1, y, new EquipmentItem(
+                new Equipment("Blade", EquipmentSlot.MAIN_HAND, AttackMode.MELEE, Map.of()),
+                new ItemInfo("Switches attacks to melee.", ""))));
+        addIfFree(new ItemPickup(x + 1, y - 1, new EquipmentItem(
+                new Equipment("Iron Sword", EquipmentSlot.MAIN_HAND, AttackMode.MELEE,
+                        Map.of(StatType.FLAT_DAMAGE, 10.0, StatType.DAMAGE, 0.10)),
+                new ItemInfo("A plain iron sword.", ""))));
+        addIfFree(new ItemPickup(x - 1, y + 1, new EquipmentItem(
+                new Equipment("Leather Vest", EquipmentSlot.CHEST,
+                        Map.of(StatType.DAMAGE_REDUCTION, 0.10, StatType.MAX_HEALTH, 0.20)),
+                new ItemInfo("Light protection.", ""))));
         addIfFree(new ItemPickup(x, y + 1, new EquipmentItem(
-                new Equipment("Swift boots", Map.of(StatType.MOVE_SPEED, 0.10)),
+                new Equipment("Swift boots", EquipmentSlot.BOOTS, Map.of(StatType.MOVE_SPEED, 0.10)),
                 new ItemInfo("+10% movement speed.", ""))));
 
         HealItem medkit = new HealItem("Medkit",
@@ -335,6 +346,13 @@ public class Engine {
         if (input.wasKeyPressed(INVENTORY_KEY)) {
             printInventory();
         }
+        // Temporary test control until the equipment window exists.
+        if (input.wasKeyPressed(EQUIPMENT_KEY)) {
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                player.getEquipment().unequip(slot);
+            }
+            printInventory();
+        }
         int usableSlots = Math.min(TEST_SLOT_KEY_COUNT, player.getInventory().capacity());
         for (int slot = 0; slot < usableSlots; slot++) {
             if (input.wasKeyPressed(KeyEvent.VK_1 + slot) && player.useItem(slot)) {
@@ -354,6 +372,12 @@ public class Engine {
             ItemStack stack = inventory.get(slot);
             if (stack != null) {
                 System.out.println("  [" + (slot + 1) + "] " + stack.item().name() + " x" + stack.quantity());
+            }
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            EquipmentItem item = player.getEquipment().get(slot);
+            if (item != null) {
+                System.out.println("  " + slot + ": " + item.name());
             }
         }
     }
