@@ -22,6 +22,9 @@ import java.awt.image.BufferStrategy;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Map;
+import java.util.EnumMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import javax.swing.SwingUtilities;
 
 /**
  * Main game engine: initialization, input, update loop, rendering, frame
@@ -107,6 +110,12 @@ public class Engine {
     private InputHandler input;
     private EntityManager entityManager;
 
+    private final ConcurrentLinkedQueue<InventoryEquipmentUI.Command> uiCommands = new ConcurrentLinkedQueue<>();
+    private InventoryEquipmentUI inventoryUi;
+    private volatile boolean uiOpen;
+    private boolean uiLifecycleActive;
+    private boolean uiPauseOwned;
+
     private Font pauseFont;
     private int pauseFontSize = -1;
 
@@ -121,6 +130,7 @@ public class Engine {
         this.fps = TARGET_FPS;
         initScene();
         mouseCapture = new MouseCapture(canvas, input);
+        inventoryUi = new InventoryEquipmentUI(uiCommands::add, open -> uiOpen = open);
     }
 
     /**
@@ -267,7 +277,7 @@ public class Engine {
         boolean focusLost = input.consumeFocusLost();
         if (input.wasKeyPressed(KeyEvent.VK_ESCAPE)) {
             setPaused(!paused);
-        } else if (focusLost) {
+        } else if (focusLost && !uiOpen) {
             setPaused(true);
         }
     }
@@ -278,6 +288,8 @@ public class Engine {
      * @param deltaTime elapsed time since the previous frame, in seconds
      */
     private void update(double deltaTime) {
+        processUiCommands();
+        handleUiLifecycle();
         if (paused) {
             return;
         }
@@ -344,14 +356,14 @@ public class Engine {
             printInventory();
         }
         if (input.wasKeyPressed(INVENTORY_KEY)) {
-            printInventory();
+            uiOpen = true;
+            InventoryEquipmentUI.Snapshot state = createUiSnapshot();
+            SwingUtilities.invokeLater(() -> inventoryUi.toggleInventory(state));
         }
-        // Temporary test control until the equipment window exists.
         if (input.wasKeyPressed(EQUIPMENT_KEY)) {
-            for (EquipmentSlot slot : EquipmentSlot.values()) {
-                player.getEquipment().unequip(slot);
-            }
-            printInventory();
+            uiOpen = true;
+            InventoryEquipmentUI.Snapshot state = createUiSnapshot();
+            SwingUtilities.invokeLater(() -> inventoryUi.toggleEquipment(state));
         }
         int usableSlots = Math.min(TEST_SLOT_KEY_COUNT, player.getInventory().capacity());
         for (int slot = 0; slot < usableSlots; slot++) {
@@ -380,6 +392,99 @@ public class Engine {
                 System.out.println("  " + slot + ": " + item.name());
             }
         }
+    }
+
+    /**
+     * Applies queued UI requests on the game thread and publishes a fresh
+     * immutable snapshot to the Swing event-dispatch thread.
+     */
+    private void processUiCommands() {
+        InventoryEquipmentUI.Command command;
+        boolean changed = false;
+        while ((command = uiCommands.poll()) != null) {
+            switch (command.kind()) {
+                case USE -> {
+                    if (command.from() >= 0 && command.from() < player.getInventory().capacity()) {
+                        changed |= player.useItem(command.from());
+                    }
+                }
+                case EQUIP -> {
+                    if (command.from() >= 0 && command.from() < player.getInventory().capacity()) {
+                        ItemStack stack = player.getInventory().get(command.from());
+                        if (stack != null && stack.item() instanceof EquipmentItem equipmentItem) {
+                            player.getInventory().removeOne(command.from());
+                            player.getEquipment().equip(equipmentItem);
+                            changed = true;
+                        }
+                    }
+                }
+                case UNEQUIP -> changed |= player.getEquipment().unequip(command.equipmentSlot());
+                case MOVE -> {
+                    if (command.from() >= 0 && command.from() < player.getInventory().capacity()
+                            && command.to() >= 0 && command.to() < player.getInventory().capacity()) {
+                        changed |= player.getInventory().move(command.from(), command.to());
+                    }
+                }
+            }
+        }
+        if (changed && uiOpen) {
+            InventoryEquipmentUI.Snapshot state = createUiSnapshot();
+            SwingUtilities.invokeLater(() -> inventoryUi.refresh(state));
+        }
+    }
+
+    /**
+     * Pauses while either UI window is open and resumes only when the UI was
+     * responsible for pausing a previously running game.
+     */
+    private void handleUiLifecycle() {
+        if (uiOpen && !uiLifecycleActive) {
+            uiLifecycleActive = true;
+            uiPauseOwned = !paused;
+            if (uiPauseOwned) setPaused(true);
+        } else if (!uiOpen && uiLifecycleActive) {
+            uiLifecycleActive = false;
+            if (uiPauseOwned) setPaused(false);
+            uiPauseOwned = false;
+        }
+    }
+
+    /**
+     * Copies player inventory and equipment data for safe presentation on the
+     * Swing event-dispatch thread.
+     *
+     * @return immutable snapshot of the current player state
+     */
+    private InventoryEquipmentUI.Snapshot createUiSnapshot() {
+        Inventory inventory = player.getInventory();
+        java.util.List<InventoryEquipmentUI.SlotView> slots = new java.util.ArrayList<>();
+        for (int index = 0; index < inventory.capacity(); index++) {
+            ItemStack stack = inventory.get(index);
+            slots.add(stack == null ? null : toSlotView(stack.item(), stack.quantity()));
+        }
+        Map<EquipmentSlot, InventoryEquipmentUI.SlotView> equipped = new EnumMap<>(EquipmentSlot.class);
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            EquipmentItem item = player.getEquipment().get(slot);
+            if (item != null) equipped.put(slot, toSlotView(item, 1));
+        }
+        Map<StatType, Double> bonuses = new EnumMap<>(StatType.class);
+        for (StatType stat : StatType.values()) bonuses.put(stat, player.getStats().bonus(stat));
+        return new InventoryEquipmentUI.Snapshot(slots, equipped, inventory.occupiedSlots(),
+                inventory.capacity(), player.getHealth(), player.getMaxHealth(), bonuses);
+    }
+
+    /**
+     * Converts an item to a display-only slot value.
+     *
+     * @param item item to describe
+     * @param quantity stack quantity
+     * @return immutable display information
+     */
+    private InventoryEquipmentUI.SlotView toSlotView(Item item, int quantity) {
+        String description = item.info() == null ? "" : item.info().description();
+        String iconPath = item.info() == null ? "" : item.info().iconPath();
+        return new InventoryEquipmentUI.SlotView(item, quantity, item.name(), description,
+                iconPath, item.category().name(), item.canApply(player));
     }
 
     /**
