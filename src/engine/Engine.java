@@ -204,6 +204,7 @@ public class Engine {
      */
     private void setPaused(boolean shouldPause) {
         if (paused == shouldPause) {
+            player.cancelCharge();
             return;
         }
         paused = shouldPause;
@@ -302,7 +303,7 @@ public class Engine {
             return;
         }
         player.update(map, input, deltaTime);
-        handlePlayerActions();
+        handlePlayerActions(deltaTime);
         entityManager.update(deltaTime);
     }
 
@@ -358,19 +359,20 @@ public class Engine {
     /**
      * Handles attacking, interacting, and the inventory test keys.
      */
-    private void handlePlayerActions() {
-        if (input.isMouseButtonDown(MouseEvent.BUTTON1)) {
-            player.attack(entityManager);
-        }
+    private void handlePlayerActions(double deltaTime) {
+        player.handleAttack(input.isMouseButtonDown(MouseEvent.BUTTON1), deltaTime, entityManager);
+
         if (input.wasKeyPressed(INTERACT_KEY) && player.interact(entityManager) != null) {
             printInventory();
         }
         if (input.wasKeyPressed(INVENTORY_KEY)) {
+            player.cancelCharge();
             uiOpen = true;
             InventoryEquipmentUI.Snapshot state = createUiSnapshot();
             SwingUtilities.invokeLater(() -> inventoryUi.toggleInventory(state));
         }
         if (input.wasKeyPressed(EQUIPMENT_KEY)) {
+            player.cancelCharge();
             uiOpen = true;
             InventoryEquipmentUI.Snapshot state = createUiSnapshot();
             SwingUtilities.invokeLater(() -> inventoryUi.toggleEquipment(state));
@@ -569,7 +571,10 @@ public class Engine {
         sprites.register(Pickup.class,
                 Sprite.diamond(PICKUP_PLACEHOLDER_SIZE, PICKUP_PLACEHOLDER_COLOR),
                 PICKUP_SIZE_SCALE);
-
+        sprites.register(ArchedProjectile.Horizontal.class,
+                new SpriteStyle(Sprite.arc(64, 16, 0x66CCFF), 1.0, 0.35, null));
+        sprites.register(ArchedProjectile.Vertical.class,
+                new SpriteStyle(Sprite.arc(64, 16, 0x3366FF).rotatedClockwise(), 0.8, 0.0, null));
     }
 
     /**

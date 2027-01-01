@@ -15,7 +15,7 @@ import util.Vector2D;
 import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.util.concurrent.ThreadLocalRandom;
-
+import entity.ArchedProjectile;
 /**
  * Base class for playable characters: position, facing, movement, inventory,
  * equipment, and attacking. Subclasses supply the projectile and weapon color.
@@ -56,6 +56,13 @@ public abstract class Player extends LivingEntity {
     private double cooldownRemaining;
     private double swingRemaining;
 
+    //some weapons specific
+    private static final double HORIZONTAL_CHARGE_SECONDS = 0.4;
+    private static final double VERTICAL_CHARGE_SECONDS = 1.0;
+    private static final double VERTICAL_DAMAGE_MULTIPLIER = 1.5;
+
+    private boolean charging;
+    private double chargeSeconds;
     /**
      * Constructs a player.
      *
@@ -117,12 +124,16 @@ public abstract class Player extends LivingEntity {
         if (cooldownRemaining > 0.0) {
             return false;
         }
-        cooldownRemaining = attackCooldown();
-        if (getAttackMode() == AttackMode.MELEE) {
+        boolean isMelee = getAttackMode() == AttackMode.MELEE;
+        AttackProfile profile = isMelee ? melee : ranged;
+        startCooldown(profile);
+        int damage = rollDamage(profile.damage());
+
+        if (isMelee) {
             swingRemaining = SWING_SECONDS;
-            manager.addEntity(new MeleeStrike(this, directionAngle, rollDamage(melee.damage())));
+            manager.addEntity(new MeleeStrike(this, directionAngle, damage));
         } else {
-            manager.addEntity(createProjectile(rollDamage(ranged.damage())));
+            manager.addEntity(createProjectile(damage));
         }
         return true;
     }
@@ -406,5 +417,66 @@ public abstract class Player extends LivingEntity {
      */
     public double getSwingProgress() {
         return swingRemaining > 0.0 ? 1.0 - swingRemaining / SWING_SECONDS : -1.0;
+    }
+
+
+    /**
+     * Processes the attack button. Melee weapons charge while the button is held
+     * and attack on release; ranged weapons attack while the button is held.
+     *
+     * @param held    true while the attack button is down
+     * @param dt      elapsed time, in seconds
+     * @param manager manager receiving attacks
+     */
+    public void handleAttack(boolean held, double dt, EntityManager manager) {
+        if (getAttackMode() != AttackMode.MELEE) {
+            cancelCharge();
+            if (held) {
+                attack(manager);
+            }
+        } else if (held) {
+            if (charging || cooldownRemaining <= 0.0) {
+                charging = true;
+                chargeSeconds += dt;
+            }
+        } else if (charging) {
+            releaseCharge(manager);
+            cancelCharge();
+        }
+    }
+
+    /** Discards any charge in progress without attacking. */
+    public void cancelCharge() {
+        charging = false;
+        chargeSeconds = 0.0;
+    }
+
+    /**
+     * Performs the highest charge stage reached.
+     *
+     * @param manager manager receiving attacks
+     */
+    private void releaseCharge(EntityManager manager) {
+        if (chargeSeconds >= VERTICAL_CHARGE_SECONDS) {
+            attack(manager);
+            int damage = (int) Math.round(rollDamage(melee.damage()) * VERTICAL_DAMAGE_MULTIPLIER);
+            manager.addEntity(new ArchedProjectile.Vertical(getX(), getY(), directionAngle, damage, this));
+        } else if (chargeSeconds >= HORIZONTAL_CHARGE_SECONDS) {
+            startCooldown(melee);
+            swingRemaining = SWING_SECONDS;
+            manager.addEntity(new ArchedProjectile.Horizontal(
+                    getX(), getY(), directionAngle, rollDamage(melee.damage()), this));
+        } else {
+            attack(manager);
+        }
+    }
+
+    /**
+     * Starts the attack cooldown, shortened by attack speed.
+     *
+     * @param profile attack whose cooldown applies
+     */
+    private void startCooldown(AttackProfile profile) {
+        cooldownRemaining = profile.cooldownSeconds() / stats.scaled(StatType.ATTACK_SPEED, 1.0);
     }
 }

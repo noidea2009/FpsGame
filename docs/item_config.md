@@ -10,7 +10,7 @@ Every item is defined in one text file. Adding an item means adding a block to t
 
 | Property | Value |
 |---|---|
-| Path | `config/items.txt`, a folder beside `maps/` |
+| Path | `../config/items.txt`, a folder beside `maps/` |
 | Encoding | UTF-8 |
 | Loaded | Once, at startup, through `resource.ResourceLoader` |
 
@@ -86,8 +86,8 @@ For `weapon` and `armor` only.
 | Key | Meaning | Format | Example | Game stat |
 |---|---|---|---|---|
 | `dmg` | Flat damage added to each attack | whole | `10` | `FLAT_DAMAGE` (new) |
-| `dmg_mult` | Damage multiplier | multiplier | `1.15` | `DAMAGE` |
-| `attk` | Attack speed multiplier | multiplier | `1.1` | `ATTACK_SPEED` |
+| `attk` | Damage multiplier | multiplier | `1.15` | `DAMAGE` |
+| `attk_spd` | Attack speed multiplier | multiplier | `1.1` | `ATTACK_SPEED` |
 | `crit` | Added critical hit chance | percent | `5%` | `CRIT_CHANCE` |
 | `move_speed` | Movement speed multiplier | multiplier | `1.1` | `MOVE_SPEED` |
 | `max_hp` | Maximum health multiplier | multiplier | `1.2` | `MAX_HEALTH` |
@@ -205,7 +205,7 @@ icon:
 
 ## 11. Adding a new item
 
-1. Add a block with a new id to `config/items.txt`.
+1. Add a block with a new id to `../config/items.txt`.
 2. Put the icon file in the project and set `icon` to its path.
 3. To place the item in the world, reference its id in the test spawns in `Engine`. Placement is not part of this file.
 
