@@ -1,6 +1,6 @@
 # Item Configuration Specification
 
-**Status:** draft for approval. The loader described here has not been written.
+**Status:** implemented. The loader reads this specification from `config/items.txt`.
 
 ## 1. Purpose
 
@@ -64,9 +64,10 @@ the charge threshold. At or beyond the threshold, release launches its configure
 charged attack. The Moonlight Greatsword uses a 0.8-second threshold and launches
 a blue horizontal magical arc with a maximum range of 1.5 map tiles. The arc
 passes through targets and disappears on wall contact or when its range is spent.
-Its configured `dmg: 5` adds to the character's 15-point melee base for 20
-uncharged damage; `charged_dmg: 25` adds the same flat bonus for 30 charged
-damage, before other stat modifiers and critical hits.
+Its configured `dmg: 10` adds to the Ranger's 10-point melee base for 20
+uncharged damage; `charged_dmg: 20` adds the same flat bonus for 30 charged
+damage, before other stat modifiers and critical hits. The Ranger accepts this
+chargeable melee weapon while continuing to reject ordinary melee weapons.
 
 ### `armor`
 

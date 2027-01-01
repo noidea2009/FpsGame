@@ -20,8 +20,8 @@ description: A greatsword that releases a short blue magical arc after charging.
 attack_mode: melee
 weapon_type: chargeable_melee
 charge_time: 0.8
-dmg: 5
-charged_dmg: 25
+dmg: 10
+charged_dmg: 20
 icon:
 
 [iron_sword]
