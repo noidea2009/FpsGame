@@ -31,9 +31,7 @@ public record EquipmentItem(Equipment equipment, ItemInfo info) implements Item 
 
     /** {@inheritDoc} */
     @Override
-    public boolean canApply(Player player) {
-        return true;
-    }
+    public boolean canApply(Player player) {return player.canEquip(equipment);}
 
     /** {@inheritDoc} */
     @Override

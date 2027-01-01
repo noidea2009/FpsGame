@@ -142,11 +142,12 @@ public final class ItemConfigLoader {
         Map<StatType, Double> bonuses = new EnumMap<>(StatType.class);
         putIfPresent(bonuses, StatType.FLAT_DAMAGE, fields, "dmg", false);
         putIfPresent(bonuses, StatType.DAMAGE, fields, "attk", true);
-        putIfPresent(bonuses, StatType.ATTACK_SPEED, fields, "attack_speed", true);
         putIfPresent(bonuses, StatType.DAMAGE_REDUCTION, fields, "dmg_reduction", false);
         putIfPresent(bonuses, StatType.MAX_HEALTH, fields, "max_hp", true);
         putIfPresent(bonuses, StatType.MOVE_SPEED, fields, "move_speed", true);
-
+        putIfPresent(bonuses, StatType.DAMAGE, fields, "attk", true);
+        putIfPresent(bonuses, StatType.CRIT_CHANCE, fields, "crit_chance", false); // additive
+        putIfPresent(bonuses, StatType.BOUNCE, fields, "bounce", false); // additive
         AttackMode mode = AttackMode.valueOf(fields.getOrDefault("attack_mode", "ranged")
                 .toUpperCase(Locale.ROOT));
         return new EquipmentItem(new Equipment(name, slot, mode, bonuses), info);

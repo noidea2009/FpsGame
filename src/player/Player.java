@@ -120,9 +120,9 @@ public abstract class Player extends LivingEntity {
         cooldownRemaining = attackCooldown();
         if (getAttackMode() == AttackMode.MELEE) {
             swingRemaining = SWING_SECONDS;
-            manager.addEntity(new MeleeStrike(this, directionAngle, rollDamage()));
+            manager.addEntity(new MeleeStrike(this, directionAngle, rollDamage(melee.damage())));
         } else {
-            manager.addEntity(createProjectile(rollDamage()));
+            manager.addEntity(createProjectile(rollDamage(ranged.damage())));
         }
         return true;
     }
@@ -200,13 +200,18 @@ public abstract class Player extends LivingEntity {
     }
 
     /**
-     * Rolls one attack, including the chance of a critical hit.
+     * Adds weapon damage to base damage, applies the damage multiplier,
+     * then rolls for a critical hit. Enemy defense is not applied.
      *
-     * @return final damage
+     * @param base unmodified player damage
+     * @return final damage, at least 1
      */
-    private int rollDamage() {
-        boolean critical = ThreadLocalRandom.current().nextDouble() < stats.bonus(StatType.CRIT_CHANCE);
-        return toDamage(critical ? rawDamage() * CRIT_MULTIPLIER : rawDamage());
+    private int rollDamage(int base) {
+        double damage = stats.scaled(StatType.DAMAGE, base + stats.bonus(StatType.FLAT_DAMAGE));
+        if (ThreadLocalRandom.current().nextDouble() < stats.bonus(StatType.CRIT_CHANCE)) {
+            damage *= CRIT_MULTIPLIER;
+        }
+        return Math.max(1, (int) Math.round(damage));
     }
 
     /**
@@ -369,6 +374,17 @@ public abstract class Player extends LivingEntity {
     public EquipmentManager getEquipment() {
         return equipment;
     }
+
+    /**
+     * Reports whether the character is able to use a piece of equipment.
+     *
+     * @param piece equipment to test
+     * @return true if the piece can be equipped
+     */
+    public boolean canEquip(Equipment piece) {
+        return true;
+    }
+
 
     /**
      * Returns the active attack mode, decided by the main hand item.
