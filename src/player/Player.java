@@ -461,6 +461,7 @@ public abstract class Player extends LivingEntity {
             if (cooldownRemaining <= 0.0) {
                 startCooldown(melee);
                 int damage = rollDamage(weapon.chargedBaseDamage());
+                swingRemaining = SWING_SECONDS;
                 manager.addEntity(new MoonlightArc(getX(), getY(), directionAngle, damage, this));
             }
         } else {

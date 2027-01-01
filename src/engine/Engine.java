@@ -571,6 +571,8 @@ public class Engine {
         sprites.register(Pickup.class,
                 Sprite.diamond(PICKUP_PLACEHOLDER_SIZE, PICKUP_PLACEHOLDER_COLOR),
                 PICKUP_SIZE_SCALE);
+        sprites.register(MoonlightArc.class,
+                new SpriteStyle(Sprite.arc(64, 16, 0x168CFF), 1.0, 0.35, null));
         sprites.register(ArchedProjectile.Horizontal.class,
                 new SpriteStyle(Sprite.arc(64, 16, 0x66CCFF), 1.0, 0.35, null));
         sprites.register(ArchedProjectile.Vertical.class,
