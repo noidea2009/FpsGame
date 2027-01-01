@@ -54,7 +54,19 @@ Always goes in the **Main Hand** slot.
 | Key | Required | Default | Meaning |
 |---|---|---|---|
 | `attack_mode` | No | `ranged` | `ranged` or `melee` while equipped |
+| `weapon_type` | No | derived from `attack_mode` | `ranged`, `melee`, or `chargeable_melee` |
+| `charge_time` | For `chargeable_melee` | — | Hold duration in seconds before the charged attack triggers |
+| `charged_dmg` | For `chargeable_melee` | — | Base damage of the charged attack, before player stat bonuses |
 | any stat field | No | none | See section 6 |
+
+A `chargeable_melee` weapon still uses a normal melee strike when released before
+the charge threshold. At or beyond the threshold, release launches its configured
+charged attack. The Moonlight Greatsword uses a 0.8-second threshold and launches
+a blue horizontal magical arc with a maximum range of 1.5 map tiles. The arc
+passes through targets and disappears on wall contact or when its range is spent.
+Its configured `dmg: 5` adds to the character's 15-point melee base for 20
+uncharged damage; `charged_dmg: 25` adds the same flat bonus for 30 charged
+damage, before other stat modifiers and critical hits.
 
 ### `armor`
 

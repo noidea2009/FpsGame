@@ -11,6 +11,10 @@ public abstract class ArchedProjectile extends Projectile {
 
     /** Most entities one wave can damage. */
     private static final int MAX_TARGETS = 16;
+    /** Maximum travel distance, or positive infinity for wall-bounded waves. */
+    private final double maxTravelDistance;
+    /** Distance already travelled from the launch point, in tiles. */
+    private double travelled;
 
     /**
      * Constructs a wave.
@@ -25,7 +29,28 @@ public abstract class ArchedProjectile extends Projectile {
      */
     protected ArchedProjectile(double x, double y, double width, double velocity,
                                double angle, int damage, Entity owner) {
+        this(x, y, width, velocity, angle, damage, owner, Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * Constructs a wave with a finite travel limit.
+     *
+     * @param x launch x coordinate, in tiles
+     * @param y launch y coordinate, in tiles
+     * @param width wave width, in tiles
+     * @param velocity speed, in tiles per second
+     * @param angle direction, in radians
+     * @param damage damage per target
+     * @param owner attacking entity
+     * @param maxTravelDistance maximum distance from launch, in tiles
+     */
+    protected ArchedProjectile(double x, double y, double width, double velocity,
+                               double angle, int damage, Entity owner, double maxTravelDistance) {
         super(x, y, width / 2, 0, MAX_TARGETS - 1, velocity, angle, damage, owner);
+        if (!(maxTravelDistance > 0.0) || !Double.isFinite(maxTravelDistance)) {
+            throw new IllegalArgumentException("Maximum travel distance must be positive and finite.");
+        }
+        this.maxTravelDistance = maxTravelDistance;
     }
 
     /** {@inheritDoc} */
@@ -35,7 +60,8 @@ public abstract class ArchedProjectile extends Projectile {
         double dirX = Math.cos(getAngle());
         double dirY = Math.sin(getAngle());
         double wallDistance = GridRaycaster.cast(manager.getMap(), getX(), getY(), dirX, dirY).getDistance();
-        double travel = Math.min(step, wallDistance);
+        double remainingRange = maxTravelDistance - travelled;
+        double travel = Math.min(step, Math.min(wallDistance, remainingRange));
 
         Entity player = manager.getPlayer();
         if (getOwner() == player) {
@@ -51,7 +77,8 @@ public abstract class ArchedProjectile extends Projectile {
             tryHit(player, dirX, dirY, travel);
         }
 
-        if (step >= wallDistance) {
+        travelled += travel;
+        if (step >= wallDistance || travel >= remainingRange) {
             deactivate();
             return;
         }

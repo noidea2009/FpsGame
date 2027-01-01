@@ -16,6 +16,9 @@ import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.util.concurrent.ThreadLocalRandom;
 import entity.ArchedProjectile;
+import entity.MoonlightArc;
+import player.EquipmentSlot;
+import weapon.ChargeableWeapon;
 /**
  * Base class for playable characters: position, facing, movement, inventory,
  * equipment, and attacking. Subclasses supply the projectile and weapon color.
@@ -56,10 +59,6 @@ public abstract class Player extends LivingEntity {
     private double cooldownRemaining;
     private double swingRemaining;
 
-    //some weapons specific
-    private static final double HORIZONTAL_CHARGE_SECONDS = 0.4;
-    private static final double VERTICAL_CHARGE_SECONDS = 1.0;
-    private static final double VERTICAL_DAMAGE_MULTIPLIER = 1.5;
 
     private boolean charging;
     private double chargeSeconds;
@@ -457,18 +456,29 @@ public abstract class Player extends LivingEntity {
      * @param manager manager receiving attacks
      */
     private void releaseCharge(EntityManager manager) {
-        if (chargeSeconds >= VERTICAL_CHARGE_SECONDS) {
-            attack(manager);
-            int damage = (int) Math.round(rollDamage(melee.damage()) * VERTICAL_DAMAGE_MULTIPLIER);
-            manager.addEntity(new ArchedProjectile.Vertical(getX(), getY(), directionAngle, damage, this));
-        } else if (chargeSeconds >= HORIZONTAL_CHARGE_SECONDS) {
-            startCooldown(melee);
-            swingRemaining = SWING_SECONDS;
-            manager.addEntity(new ArchedProjectile.Horizontal(
-                    getX(), getY(), directionAngle, rollDamage(melee.damage()), this));
+        ChargeableWeapon weapon = equippedChargeableWeapon();
+        if (weapon != null && chargeSeconds >= weapon.chargeSeconds()) {
+            if (cooldownRemaining <= 0.0) {
+                startCooldown(melee);
+                int damage = rollDamage(weapon.chargedBaseDamage());
+                manager.addEntity(new MoonlightArc(getX(), getY(), directionAngle, damage, this));
+            }
         } else {
             attack(manager);
         }
+    }
+
+    /**
+     * Returns the currently equipped chargeable main-hand weapon, if present.
+     *
+     * @return equipped chargeable weapon, or null for ordinary weapons
+     */
+    private ChargeableWeapon equippedChargeableWeapon() {
+        var equipped = equipment.get(EquipmentSlot.MAIN_HAND);
+        if (equipped == null || equipped.equipment().weapon() == null) {
+            return null;
+        }
+        return equipped.equipment().weapon() instanceof ChargeableWeapon chargeable ? chargeable : null;
     }
 
     /**
