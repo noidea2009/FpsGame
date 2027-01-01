@@ -103,7 +103,7 @@ public class Engine {
     private int framesThisSecond;
 
     private WorldMap map;
-    private Sakuya player;
+    private Player player;
     private RaycasterRenderer renderer;
     private InputHandler input;
     private EntityManager entityManager;
@@ -145,17 +145,18 @@ public class Engine {
         }
         map = new WorldMap();
         map.loadMap(mapData.grid());
-
-        player = new Sakuya(mapData.spawnX(), mapData.spawnY(),
-                PLAYER_START_ANGLE, PLAYER_MOVE_SPEED, PLAYER_ROTATION_SPEED);
-        entityManager = new EntityManager(player, map);
         try {
             configuredItems = ItemConfigLoader.load();
         } catch (IOException exception) {
             throw new UncheckedIOException("Failed to load item definitions: "
                     + ItemConfigLoader.DEFAULT_CONFIG_PATH, exception);
         }
-        player.getEquipment().equip((EquipmentItem) configuredItem("Sakuya's_blades"));
+        player = new Ranger(mapData.spawnX(), mapData.spawnY(),
+                PLAYER_START_ANGLE, PLAYER_MOVE_SPEED, PLAYER_ROTATION_SPEED,
+                (EquipmentItem) configuredItem("slingshot"));
+        entityManager = new EntityManager(player, map);
+
+        //player.getEquipment().equip((EquipmentItem) configuredItem("Sakuya's_blades"));
         spawnTestEntities();
         renderer = new RaycasterRenderer(RENDER_HEIGHT, FIELD_OF_VIEW);
         registerSprites();
@@ -314,7 +315,7 @@ public class Engine {
         addIfFree(new Slime(x + TEST_ENEMY_OFFSET, y,
                 TEST_ENEMY_HEALTH, TEST_ENEMY_SPEED, TEST_ENEMY_ATTACK_RANGE));
 
-        addIfFree(new ItemPickup(x + 1, y, configuredItem("blade")));
+        addIfFree(new ItemPickup(x + 1, y, configuredItem("upgraded_slingshot")));
         addIfFree(new ItemPickup(x + 1, y - 1, configuredItem("iron_sword")));
         addIfFree(new ItemPickup(x - 1, y + 1, configuredItem("leather_vest")));
         addIfFree(new ItemPickup(x, y + 1, configuredItem("swift_boots")));
@@ -412,19 +413,9 @@ public class Engine {
         boolean changed = false;
         while ((command = uiCommands.poll()) != null) {
             switch (command.kind()) {
-                case USE -> {
+                case USE, EQUIP -> {
                     if (command.from() >= 0 && command.from() < player.getInventory().capacity()) {
                         changed |= player.useItem(command.from());
-                    }
-                }
-                case EQUIP -> {
-                    if (command.from() >= 0 && command.from() < player.getInventory().capacity()) {
-                        ItemStack stack = player.getInventory().get(command.from());
-                        if (stack != null && stack.item() instanceof EquipmentItem equipmentItem) {
-                            player.getInventory().removeOne(command.from());
-                            player.getEquipment().equip(equipmentItem);
-                            changed = true;
-                        }
                     }
                 }
                 case UNEQUIP -> changed |= player.getEquipment().unequip(command.equipmentSlot());
@@ -567,6 +558,8 @@ public class Engine {
                             Sprite.square(KNIFE_END_ON_SIZE, KNIFE_END_ON_COLOR),
                             KNIFE_END_ON_THRESHOLD,
                             KNIFE_END_ON_SCALE)));
+            sprites.register(SlingShotStone.class,
+                    new SpriteStyle(Sprite.circle(16, 0x808080), 0.75, 0.35, null));
             if (!HEAL_SPRITE_PATH.isBlank()) {
                 sprites.register(HealPickup.class, Sprite.load(HEAL_SPRITE_PATH), PICKUP_SIZE_SCALE);
             }
@@ -576,6 +569,7 @@ public class Engine {
         sprites.register(Pickup.class,
                 Sprite.diamond(PICKUP_PLACEHOLDER_SIZE, PICKUP_PLACEHOLDER_COLOR),
                 PICKUP_SIZE_SCALE);
+
     }
 
     /**

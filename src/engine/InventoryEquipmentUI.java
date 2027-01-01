@@ -339,6 +339,7 @@ public final class InventoryEquipmentUI {
         actions.add(use);
         if (view.item() instanceof EquipmentItem equipmentItem) {
             JButton equip = new JButton("Equip");
+            equip.setEnabled(view.usable());
             equip.addActionListener(event ->
                     send(Command.Kind.EQUIP, index, -1, equipmentItem.equipment().slot()));
             actions.add(equip);
