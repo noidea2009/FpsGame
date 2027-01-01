@@ -6,6 +6,13 @@ description: Switches attacks to melee.
 attack_mode: melee
 icon: Textures\Sakuya_melee\5.png
 
+[Sakuya's_blades]
+name: Sakuya's blades
+category: weapon
+description: Sakuya's trusty blades, throwing them at the enemy to deal damage.
+attack_mode: ranged
+icon: Textures\knife.png
+
 [iron_sword]
 name: Iron Sword
 category: weapon

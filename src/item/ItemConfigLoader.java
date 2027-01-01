@@ -141,7 +141,8 @@ public final class ItemConfigLoader {
                                             Map<String, String> fields) {
         Map<StatType, Double> bonuses = new EnumMap<>(StatType.class);
         putIfPresent(bonuses, StatType.FLAT_DAMAGE, fields, "dmg", false);
-        putIfPresent(bonuses, StatType.ATTACK_SPEED, fields, "attk", true);
+        putIfPresent(bonuses, StatType.DAMAGE, fields, "attk", true);
+        putIfPresent(bonuses, StatType.ATTACK_SPEED, fields, "attack_speed", true);
         putIfPresent(bonuses, StatType.DAMAGE_REDUCTION, fields, "dmg_reduction", false);
         putIfPresent(bonuses, StatType.MAX_HEALTH, fields, "max_hp", true);
         putIfPresent(bonuses, StatType.MOVE_SPEED, fields, "move_speed", true);

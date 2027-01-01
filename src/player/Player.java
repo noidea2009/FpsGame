@@ -117,41 +117,131 @@ public abstract class Player extends LivingEntity {
         if (cooldownRemaining > 0.0) {
             return false;
         }
-        boolean isMelee = getAttackMode() == AttackMode.MELEE;
-        AttackProfile profile = isMelee ? melee : ranged;
-        cooldownRemaining = profile.cooldownSeconds() / stats.scaled(StatType.ATTACK_SPEED, 1.0);
-        int damage = rollDamage(profile.damage());
-
-        if (isMelee) {
+        cooldownRemaining = attackCooldown();
+        if (getAttackMode() == AttackMode.MELEE) {
             swingRemaining = SWING_SECONDS;
-            manager.addEntity(new MeleeStrike(this, directionAngle, damage));
+            manager.addEntity(new MeleeStrike(this, directionAngle, rollDamage()));
         } else {
-            manager.addEntity(createProjectile(damage));
+            manager.addEntity(createProjectile(rollDamage()));
         }
         return true;
     }
+    /**
+     * Returns the projectile speed including bonuses.
+     *
+     * @return speed, in tiles per second
+     */
+    protected abstract double getProjectileSpeed();
 
     /**
-     * Computes base damage plus multiplied weapon damage, then rolls for a
-     * critical hit. Enemy defense is not applied.
+     * Returns the projectile pierce count including bonuses.
      *
-     * @param base unmodified player damage
-     * @return final damage, at least 1
+     * @return targets passed through
      */
-    private int rollDamage(int base) {
-        double damage = base + stats.scaled(StatType.DAMAGE, stats.bonus(StatType.FLAT_DAMAGE));
-        if (ThreadLocalRandom.current().nextDouble() < stats.bonus(StatType.CRIT_CHANCE)) {
-            damage *= CRIT_MULTIPLIER;
-        }
+    protected abstract int getProjectilePierces();
+
+    /**
+     * Returns the projectile bounce count including bonuses.
+     *
+     * @return wall bounces allowed
+     */
+    protected abstract int getProjectileBounces();
+
+    /**
+     * Applies or removes a buff and updates dependent values.
+     *
+     * @param stat   modified stat
+     * @param amount change in the bonus; negative to remove
+     */
+    public void addBuff(StatType stat, double amount) {
+        stats.addBuff(stat, amount);
+        applyMaxHealth();
+    }
+
+    /**
+     * Returns the final values used by combat and movement.
+     *
+     * @return current stat sheet
+     */
+    public StatSheet getStatSheet() {
+        return new StatSheet(toDamage(rawDamage()), 1.0 / attackCooldown(),
+                Math.max(0.0, Math.min(1.0, stats.bonus(StatType.CRIT_CHANCE))),
+                damageReduction(), moveSpeed(), getProjectileSpeed(),
+                getProjectilePierces(), getProjectileBounces());
+    }
+
+    /**
+     * Returns the base values of the active attack mode.
+     *
+     * @return melee or ranged profile
+     */
+    private AttackProfile activeProfile() {
+        return getAttackMode() == AttackMode.MELEE ? melee : ranged;
+    }
+
+    /**
+     * Computes (base + weapon) * attack multiplier.
+     *
+     * @return unrounded damage without a critical hit
+     */
+    private double rawDamage() {
+        return stats.scaled(StatType.DAMAGE,
+                activeProfile().damage() + stats.bonus(StatType.FLAT_DAMAGE));
+    }
+
+    /**
+     * Rounds a damage value, with a minimum of 1.
+     *
+     * @param damage unrounded damage
+     * @return whole damage
+     */
+    private static int toDamage(double damage) {
         return Math.max(1, (int) Math.round(damage));
+    }
+
+    /**
+     * Rolls one attack, including the chance of a critical hit.
+     *
+     * @return final damage
+     */
+    private int rollDamage() {
+        boolean critical = ThreadLocalRandom.current().nextDouble() < stats.bonus(StatType.CRIT_CHANCE);
+        return toDamage(critical ? rawDamage() * CRIT_MULTIPLIER : rawDamage());
+    }
+
+    /**
+     * Returns the time between attacks of the active mode.
+     *
+     * @return cooldown, in seconds
+     */
+    private double attackCooldown() {
+        return activeProfile().cooldownSeconds() / stats.scaled(StatType.ATTACK_SPEED, 1.0);
+    }
+
+    /**
+     * Returns the capped damage reduction.
+     *
+     * @return fraction of incoming damage removed
+     */
+    private double damageReduction() {
+        return Math.min(MAX_DAMAGE_REDUCTION, stats.bonus(StatType.DAMAGE_REDUCTION));
     }
 
     /** {@inheritDoc} */
     @Override
     protected int reduceDamage(int amount) {
-        double reduction = Math.min(MAX_DAMAGE_REDUCTION, stats.bonus(StatType.DAMAGE_REDUCTION));
-        return Math.max(1, (int) Math.round(amount * (1.0 - reduction)));
+        return toDamage(amount * (1.0 - damageReduction()));
     }
+
+    /**
+     * Returns the movement speed including bonuses.
+     *
+     * @return speed, in tiles per second
+     */
+    private double moveSpeed() {
+        return stats.scaled(StatType.MOVE_SPEED, baseMoveSpeed);
+    }
+
 
     /** Updates maximum health from the current bonuses. */
     private void applyMaxHealth() {
@@ -191,14 +281,6 @@ public abstract class Player extends LivingEntity {
         return true;
     }
 
-    /**
-     * Returns the movement speed including equipment.
-     *
-     * @return speed, in tiles per second
-     */
-    private double moveSpeed() {
-        return stats.scaled(StatType.MOVE_SPEED, baseMoveSpeed);
-    }
 
     /**
      * Moves once along the combined, normalized direction of the held keys.

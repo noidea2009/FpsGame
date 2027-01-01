@@ -31,12 +31,27 @@ public class Sakuya extends Player {
     /** {@inheritDoc} */
     @Override
     protected Projectile createProjectile(int damage) {
-        PlayerStats stats = getStats();
         return new ThrowingKnives(getX(), getY(),
-                KNIFE_BOUNCES + (int) stats.bonus(StatType.BOUNCE),
-                KNIFE_PIERCES + (int) stats.bonus(StatType.PIERCE),
-                stats.scaled(StatType.PROJECTILE_SPEED, KNIFE_SPEED),
+                getProjectileBounces(), getProjectilePierces(), getProjectileSpeed(),
                 getDirectionAngle(), damage, this);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected double getProjectileSpeed() {
+        return getStats().scaled(StatType.PROJECTILE_SPEED, KNIFE_SPEED);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected int getProjectilePierces() {
+        return Math.max(0, KNIFE_PIERCES + (int) getStats().bonus(StatType.PIERCE));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    protected int getProjectileBounces() {
+        return Math.max(0, KNIFE_BOUNCES + (int) getStats().bonus(StatType.BOUNCE));
     }
 
     /** {@inheritDoc} */

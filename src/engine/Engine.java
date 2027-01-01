@@ -155,6 +155,7 @@ public class Engine {
             throw new UncheckedIOException("Failed to load item definitions: "
                     + ItemConfigLoader.DEFAULT_CONFIG_PATH, exception);
         }
+        player.getEquipment().equip((EquipmentItem) configuredItem("Sakuya's_blades"));
         spawnTestEntities();
         renderer = new RaycasterRenderer(RENDER_HEIGHT, FIELD_OF_VIEW);
         registerSprites();
@@ -478,7 +479,7 @@ public class Engine {
         Map<StatType, Double> bonuses = new EnumMap<>(StatType.class);
         for (StatType stat : StatType.values()) bonuses.put(stat, player.getStats().bonus(stat));
         return new InventoryEquipmentUI.Snapshot(slots, equipped, inventory.occupiedSlots(),
-                inventory.capacity(), player.getHealth(), player.getMaxHealth(), bonuses);
+                inventory.capacity(), player.getHealth(), player.getMaxHealth(), player.getStatSheet());
     }
 
     /**

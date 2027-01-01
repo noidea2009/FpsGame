@@ -4,6 +4,7 @@ import item.EquipmentItem;
 import item.Item;
 import item.ItemCategory;
 import player.EquipmentSlot;
+import player.StatSheet;
 import player.StatType;
 import resource.ResourceLoader;
 
@@ -41,12 +42,11 @@ public final class InventoryEquipmentUI {
     /** Immutable state copied from the game thread for Swing presentation. */
     public record Snapshot(List<SlotView> inventory, Map<EquipmentSlot, SlotView> equipment,
                            int occupied, int capacity, int health, int maxHealth,
-                           Map<StatType, Double> bonuses) {
-        /** Copies the collections so later changes have no effect. */
+                           StatSheet stats) {
+        /** Copies the collections. */
         public Snapshot {
             inventory = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(inventory));
             equipment = Map.copyOf(equipment);
-            bonuses = Map.copyOf(bonuses);
         }
     }
 
@@ -424,29 +424,38 @@ public final class InventoryEquipmentUI {
     }
 
     /**
-     * Builds the summary of health and equipment bonuses.
+     * Builds the table of final player stats.
      *
-     * @return the stats panel
+     * @return stats panel
      */
     private JPanel buildStatsPanel() {
-        JPanel stats = panel(new GridLayout(0, 2, 5, 3));
-        stats.setBorder(BorderFactory.createTitledBorder(
+        JPanel panel = panel(new GridLayout(0, 2, 5, 3));
+        panel.setBorder(BorderFactory.createTitledBorder(
                 BorderFactory.createLineBorder(GOLD.darker()), "PLAYER STATS"));
-        stats.add(label("Health"));
-        stats.add(label(snapshot.health() + " / " + snapshot.maxHealth()));
-        for (StatType type : StatType.values()) {
-            double value = snapshot.bonuses().getOrDefault(type, 0.0);
-            if (type == StatType.DAMAGE_REDUCTION) value = Math.min(0.75, value);
-            stats.add(label(statLabel(type)));
-            boolean wholeAmount = type == StatType.FLAT_DAMAGE
-                    || type == StatType.PIERCE || type == StatType.BOUNCE;
-            stats.add(label(wholeAmount
-                    ? String.format("%+.0f", value)
-                    : String.format("%+.0f%%", value * 100.0)));
-        }
-        return stats;
+        StatSheet sheet = snapshot.stats();
+        addStat(panel, "Health", snapshot.health() + " / " + snapshot.maxHealth());
+        addStat(panel, "Damage", Integer.toString(sheet.damage()));
+        addStat(panel, "Attacks per second", String.format("%.2f", sheet.attacksPerSecond()));
+        addStat(panel, "Critical chance", String.format("%.0f%%", sheet.critChance() * 100));
+        addStat(panel, "Damage reduction", String.format("%.0f%%", sheet.damageReduction() * 100));
+        addStat(panel, "Movement speed", String.format("%.2f", sheet.moveSpeed()));
+        addStat(panel, "Projectile speed", String.format("%.2f", sheet.projectileSpeed()));
+        addStat(panel, "Pierce", Integer.toString(sheet.pierce()));
+        addStat(panel, "Bounce", Integer.toString(sheet.bounce()));
+        return panel;
     }
 
+    /**
+     * Adds one name and value row.
+     *
+     * @param panel two-column target panel
+     * @param name  stat name
+     * @param value formatted value
+     */
+    private static void addStat(JPanel panel, String name, String value) {
+        panel.add(label(name));
+        panel.add(label(value));
+    }
     /**
      * Forwards a command to the engine.
      *

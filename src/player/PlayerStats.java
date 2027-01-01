@@ -12,6 +12,17 @@ public final class PlayerStats {
     private static final double MIN_MULTIPLIER = 0.1;
 
     private final double[] totals = new double[StatType.values().length];
+    /** Summed buff per stat; unaffected by equipment changes. */
+    private final double[] buffs = new double[StatType.values().length];
+    /**
+     * Adds to the buff total of a stat. A negative amount removes a buff.
+     *
+     * @param stat   modified stat
+     * @param amount change in the bonus
+     */
+    void addBuff(StatType stat, double amount) {
+        buffs[stat.ordinal()] += amount;
+    }
 
     /** Resets every bonus to zero. */
     void clear() {
@@ -34,7 +45,7 @@ public final class PlayerStats {
      * @return total bonus, zero without matching equipment
      */
     public double bonus(StatType stat) {
-        return totals[stat.ordinal()];
+        return totals[stat.ordinal()] + buffs[stat.ordinal()];
     }
 
     /**
