@@ -47,8 +47,8 @@ public abstract class ArchedProjectile extends Projectile {
     protected ArchedProjectile(double x, double y, double width, double velocity,
                                double angle, int damage, Entity owner, double maxTravelDistance) {
         super(x, y, width / 2, 0, MAX_TARGETS - 1, velocity, angle, damage, owner);
-        if (!(maxTravelDistance > 0.0) || !Double.isFinite(maxTravelDistance)) {
-            throw new IllegalArgumentException("Maximum travel distance must be positive and finite.");
+        if (!(maxTravelDistance > 0.0) || Double.isNaN(maxTravelDistance)) {
+            throw new IllegalArgumentException("Maximum travel distance must be positive.");
         }
         this.maxTravelDistance = maxTravelDistance;
     }
