@@ -5,6 +5,10 @@ import player.Equipment;
 import player.EquipmentSlot;
 import player.StatType;
 import resource.ResourceLoader;
+import weapon.ChargeableWeapon;
+import weapon.MeleeWeapon;
+import weapon.RangedWeapon;
+import weapon.Weapon;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -112,8 +116,8 @@ public final class ItemConfigLoader {
             String name = required(fields, "name");
             String description = fields.getOrDefault("description", "");
             String iconPath = fields.getOrDefault("icon", "").replace('\\', '/');
-            ItemInfo info = new ItemInfo(description, iconPath);
-            String category = required(fields, "category").toLowerCase(Locale.ROOT);
+            String animationPath = fields.getOrDefault("animation", "").replace('\\', '/');
+            ItemInfo info = new ItemInfo(description, iconPath, animationPath);            String category = required(fields, "category").toLowerCase(Locale.ROOT);
             Item item = switch (category) {
                 case "weapon" -> equipment(name, info, EquipmentSlot.MAIN_HAND, fields);
                 case "armor" -> equipment(name, info,
@@ -150,7 +154,34 @@ public final class ItemConfigLoader {
         putIfPresent(bonuses, StatType.BOUNCE, fields, "bounce", false); // additive
         AttackMode mode = AttackMode.valueOf(fields.getOrDefault("attack_mode", "ranged")
                 .toUpperCase(Locale.ROOT));
-        return new EquipmentItem(new Equipment(name, slot, mode, bonuses), info);
+        Weapon weapon = null;
+        if (slot == EquipmentSlot.MAIN_HAND) {
+            String type = fields.getOrDefault("weapon_type", mode == AttackMode.MELEE ? "melee" : "ranged")
+                    .toLowerCase(Locale.ROOT);
+            weapon = switch (type) {
+                case "melee" -> new MeleeWeapon();
+                case "ranged" -> new RangedWeapon();
+                case "chargeable_melee" -> new ChargeableWeapon(
+                        decimal(fields, "charge_time"), integer(fields, "charged_dmg"));
+                default -> throw new IllegalArgumentException("unsupported weapon_type: " + type);
+            };
+        }
+        return new EquipmentItem(new Equipment(name, slot, mode, bonuses, weapon), info);
+    }
+
+    /**
+     * Reads a required decimal property and rejects non-finite or negative values.
+     *
+     * @param fields parsed properties
+     * @param key property name
+     * @return configured decimal
+     */
+    private static double decimal(Map<String, String> fields, String key) {
+        double value = Double.parseDouble(required(fields, key));
+        if (!Double.isFinite(value) || value < 0.0) {
+            throw new IllegalArgumentException(key + " must be a finite non-negative number");
+        }
+        return value;
     }
 
     /**

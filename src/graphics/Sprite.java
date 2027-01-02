@@ -175,6 +175,30 @@ public final class Sprite {
         return new Sprite(size, size, argb);
     }
     /**
+     * Creates a crescent that bulges upward and tapers at both ends.
+     *
+     * @param width  sprite width, in pixels; must be positive
+     * @param height sprite height, in pixels; must be positive
+     * @param rgb    packed 0xRRGGBB fill color
+     * @return a sprite containing the crescent
+     * @throws IllegalArgumentException if a dimension is not positive
+     */
+    public static Sprite arc(int width, int height, int rgb) {
+        requirePositiveSize(width);
+        requirePositiveSize(height);
+        int[] argb = new int[width * height];
+        for (int x = 0; x < width; x++) {
+            double u = 2 * (x + 0.5) / width - 1;
+            int top = (int) (u * u * height);
+            int bottom = (int) Math.ceil((0.4 + 0.6 * u * u) * height);
+            for (int y = top; y < Math.min(bottom, height); y++) {
+                argb[y * width + x] = OPAQUE_ALPHA | (rgb & RGB_MASK);
+            }
+        }
+        return new Sprite(width, height, argb);
+    }
+
+    /**
      * Scans the row-major source pixels from the bottom up for the first row
      * containing a pixel opaque enough to be drawn.
      *

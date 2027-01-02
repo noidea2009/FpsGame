@@ -13,6 +13,18 @@ description: Sakuya's trusty blades, throwing them at the enemy to deal damage.
 attack_mode: ranged
 icon: Textures\knife.png
 
+[moonlight_greatsword]
+name: Moonlight Greatsword
+category: weapon
+description: A greatsword that releases a short blue magical arc after charging.
+attack_mode: melee
+weapon_type: chargeable_melee
+charge_time: 0.8
+dmg: 10
+charged_dmg: 20
+icon: Textures\MLGS.png
+animation: Textures\moonlight_greatsword
+
 [iron_sword]
 name: Iron Sword
 category: weapon

@@ -3,6 +3,7 @@ package player;
 import entity.Projectile;
 import entity.SlingShotStone;
 import item.EquipmentItem;
+import weapon.ChargeableWeapon;
 
 import java.awt.Color;
 
@@ -42,7 +43,8 @@ public class Ranger extends Player {
     /** {@inheritDoc} */
     @Override
     public boolean canEquip(Equipment piece) {
-        return piece.slot() != EquipmentSlot.MAIN_HAND || piece.attackMode() == AttackMode.RANGED;
+        return piece.slot() != EquipmentSlot.MAIN_HAND || piece.attackMode() == AttackMode.RANGED
+                || piece.weapon() instanceof ChargeableWeapon;
     }
 
     /** {@inheritDoc} */

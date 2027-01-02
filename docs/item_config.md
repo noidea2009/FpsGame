@@ -1,6 +1,6 @@
 # Item Configuration Specification
 
-**Status:** draft for approval. The loader described here has not been written.
+**Status:** implemented. The loader reads this specification from `config/items.txt`.
 
 ## 1. Purpose
 
@@ -10,7 +10,7 @@ Every item is defined in one text file. Adding an item means adding a block to t
 
 | Property | Value |
 |---|---|
-| Path | `config/items.txt`, a folder beside `maps/` |
+| Path | `../config/items.txt`, a folder beside `maps/` |
 | Encoding | UTF-8 |
 | Loaded | Once, at startup, through `resource.ResourceLoader` |
 
@@ -54,7 +54,20 @@ Always goes in the **Main Hand** slot.
 | Key | Required | Default | Meaning |
 |---|---|---|---|
 | `attack_mode` | No | `ranged` | `ranged` or `melee` while equipped |
+| `weapon_type` | No | derived from `attack_mode` | `ranged`, `melee`, or `chargeable_melee` |
+| `charge_time` | For `chargeable_melee` | — | Hold duration in seconds before the charged attack triggers |
+| `charged_dmg` | For `chargeable_melee` | — | Base damage of the charged attack, before player stat bonuses |
 | any stat field | No | none | See section 6 |
+
+A `chargeable_melee` weapon still uses a normal melee strike when released before
+the charge threshold. At or beyond the threshold, release launches its configured
+charged attack. The Moonlight Greatsword uses a 0.8-second threshold and launches
+a blue horizontal magical arc with a maximum range of 1.5 map tiles. The arc
+passes through targets and disappears on wall contact or when its range is spent.
+Its configured `dmg: 10` adds to the Ranger's 10-point melee base for 20
+uncharged damage; `charged_dmg: 20` adds the same flat bonus for 30 charged
+damage, before other stat modifiers and critical hits. The Ranger accepts this
+chargeable melee weapon while continuing to reject ordinary melee weapons.
 
 ### `armor`
 
@@ -86,8 +99,8 @@ For `weapon` and `armor` only.
 | Key | Meaning | Format | Example | Game stat |
 |---|---|---|---|---|
 | `dmg` | Flat damage added to each attack | whole | `10` | `FLAT_DAMAGE` (new) |
-| `dmg_mult` | Damage multiplier | multiplier | `1.15` | `DAMAGE` |
-| `attk` | Attack speed multiplier | multiplier | `1.1` | `ATTACK_SPEED` |
+| `attk` | Damage multiplier | multiplier | `1.15` | `DAMAGE` |
+| `attk_spd` | Attack speed multiplier | multiplier | `1.1` | `ATTACK_SPEED` |
 | `crit` | Added critical hit chance | percent | `5%` | `CRIT_CHANCE` |
 | `move_speed` | Movement speed multiplier | multiplier | `1.1` | `MOVE_SPEED` |
 | `max_hp` | Maximum health multiplier | multiplier | `1.2` | `MAX_HEALTH` |
@@ -205,7 +218,7 @@ icon:
 
 ## 11. Adding a new item
 
-1. Add a block with a new id to `config/items.txt`.
+1. Add a block with a new id to `../config/items.txt`.
 2. Put the icon file in the project and set `icon` to its path.
 3. To place the item in the world, reference its id in the test spawns in `Engine`. Placement is not part of this file.
 

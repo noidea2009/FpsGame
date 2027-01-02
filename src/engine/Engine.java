@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.EnumMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import javax.swing.SwingUtilities;
-
+import java.util.HashMap;
 /**
  * Main game engine: initialization, input, update loop, rendering, frame
  * timing, pause handling, and shutdown.
@@ -109,6 +109,8 @@ public class Engine {
     private EntityManager entityManager;
     /** Item definitions loaded once from config/items.txt. */
     private Map<String, Item> configuredItems;
+    /** Weapon attack animations keyed by animation folder, loaded once. */
+    private final Map<String, MeleeOverlay> weaponOverlays = new HashMap<>();
 
     private final ConcurrentLinkedQueue<InventoryEquipmentUI.Command> uiCommands = new ConcurrentLinkedQueue<>();
     private InventoryEquipmentUI inventoryUi;
@@ -151,9 +153,9 @@ public class Engine {
             throw new UncheckedIOException("Failed to load item definitions: "
                     + ItemConfigLoader.DEFAULT_CONFIG_PATH, exception);
         }
-        player = new Ranger(mapData.spawnX(), mapData.spawnY(),
-                PLAYER_START_ANGLE, PLAYER_MOVE_SPEED, PLAYER_ROTATION_SPEED,
-                (EquipmentItem) configuredItem("slingshot"));
+        loadWeaponOverlays();
+        player = new Sakuya(mapData.spawnX(), mapData.spawnY(),
+                PLAYER_START_ANGLE, PLAYER_MOVE_SPEED, PLAYER_ROTATION_SPEED);
         entityManager = new EntityManager(player, map);
 
         //player.getEquipment().equip((EquipmentItem) configuredItem("Sakuya's_blades"));
@@ -204,6 +206,7 @@ public class Engine {
      */
     private void setPaused(boolean shouldPause) {
         if (paused == shouldPause) {
+            player.cancelCharge();
             return;
         }
         paused = shouldPause;
@@ -302,7 +305,7 @@ public class Engine {
             return;
         }
         player.update(map, input, deltaTime);
-        handlePlayerActions();
+        handlePlayerActions(deltaTime);
         entityManager.update(deltaTime);
     }
 
@@ -323,7 +326,7 @@ public class Engine {
         HealItem medkit = (HealItem) configuredItem("medkit");
         addIfFree(new HealPickup(x + 1, y + 1, medkit));
         addIfFree(new HealPickup(x, y - 1, medkit));
-
+        addIfFree(new ItemPickup(x +3, y, configuredItem("moonlight_greatsword")));
         addIfFree(new ItemPickup(x - 1, y, configuredItem("satchel")));
     }
 
@@ -358,19 +361,20 @@ public class Engine {
     /**
      * Handles attacking, interacting, and the inventory test keys.
      */
-    private void handlePlayerActions() {
-        if (input.isMouseButtonDown(MouseEvent.BUTTON1)) {
-            player.attack(entityManager);
-        }
+    private void handlePlayerActions(double deltaTime) {
+        player.handleAttack(input.isMouseButtonDown(MouseEvent.BUTTON1), deltaTime, entityManager);
+
         if (input.wasKeyPressed(INTERACT_KEY) && player.interact(entityManager) != null) {
             printInventory();
         }
         if (input.wasKeyPressed(INVENTORY_KEY)) {
+            player.cancelCharge();
             uiOpen = true;
             InventoryEquipmentUI.Snapshot state = createUiSnapshot();
             SwingUtilities.invokeLater(() -> inventoryUi.toggleInventory(state));
         }
         if (input.wasKeyPressed(EQUIPMENT_KEY)) {
+            player.cancelCharge();
             uiOpen = true;
             InventoryEquipmentUI.Snapshot state = createUiSnapshot();
             SwingUtilities.invokeLater(() -> inventoryUi.toggleEquipment(state));
@@ -381,6 +385,30 @@ public class Engine {
                 printInventory();
             }
         }
+    }
+    /**
+     * Loads the animation of every configured item that defines one.
+     */
+    private void loadWeaponOverlays() {
+        for (Item item : configuredItems.values()) {
+            String folder = item.info().animationPath();
+            if (!folder.isEmpty()) {
+                weaponOverlays.computeIfAbsent(folder, FrameSequenceOverlay::new);
+            }
+        }
+    }
+
+    /**
+     * Chooses the swing animation. The equipped weapon's animation takes
+     * priority over the character's default.
+     *
+     * @return the animation, or null if neither has one
+     */
+    private MeleeOverlay currentMeleeOverlay() {
+        EquipmentItem weapon = player.getEquipment().get(EquipmentSlot.MAIN_HAND);
+        MeleeOverlay overlay = weapon == null ? null
+                : weaponOverlays.get(weapon.info().animationPath());
+        return overlay != null ? overlay : MELEE_OVERLAYS.get(player.getClass());
     }
 
     /**
@@ -569,7 +597,12 @@ public class Engine {
         sprites.register(Pickup.class,
                 Sprite.diamond(PICKUP_PLACEHOLDER_SIZE, PICKUP_PLACEHOLDER_COLOR),
                 PICKUP_SIZE_SCALE);
-
+        sprites.register(MoonlightArc.class,
+                new SpriteStyle(Sprite.arc(64, 16, 0x168CFF), 1.0, 0.35, null));
+        sprites.register(ArchedProjectile.Horizontal.class,
+                new SpriteStyle(Sprite.arc(64, 16, 0x66CCFF), 1.0, 0.35, null));
+        sprites.register(ArchedProjectile.Vertical.class,
+                new SpriteStyle(Sprite.arc(64, 16, 0x3366FF).rotatedClockwise(), 0.8, 0.0, null));
     }
 
     /**
@@ -581,9 +614,9 @@ public class Engine {
         renderer.render(graphics, player, map, entityManager.getEntities(),
                 canvas.getWidth(), canvas.getHeight());
         double swing = player.getSwingProgress();
-        if (swing >= 0) {
-            MELEE_OVERLAYS.get(player.getClass())
-                    .draw(graphics, swing, canvas.getWidth(), canvas.getHeight());
+        MeleeOverlay overlay = currentMeleeOverlay();
+        if (swing >= 0 && overlay != null) {
+            overlay.draw(graphics, swing, canvas.getWidth(), canvas.getHeight());
         }
         if (paused) {
             renderPauseOverlay(graphics);
