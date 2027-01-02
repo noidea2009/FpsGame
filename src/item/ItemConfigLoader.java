@@ -116,8 +116,8 @@ public final class ItemConfigLoader {
             String name = required(fields, "name");
             String description = fields.getOrDefault("description", "");
             String iconPath = fields.getOrDefault("icon", "").replace('\\', '/');
-            ItemInfo info = new ItemInfo(description, iconPath);
-            String category = required(fields, "category").toLowerCase(Locale.ROOT);
+            String animationPath = fields.getOrDefault("animation", "").replace('\\', '/');
+            ItemInfo info = new ItemInfo(description, iconPath, animationPath);            String category = required(fields, "category").toLowerCase(Locale.ROOT);
             Item item = switch (category) {
                 case "weapon" -> equipment(name, info, EquipmentSlot.MAIN_HAND, fields);
                 case "armor" -> equipment(name, info,

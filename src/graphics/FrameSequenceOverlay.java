@@ -34,7 +34,33 @@ public final class FrameSequenceOverlay implements MeleeOverlay {
             frames[i] = load(folder + "/" + (i + 1) + ".png");
         }
     }
+    /**
+     * Loads every consecutively numbered frame in a folder, starting at 1.png.
+     *
+     * @param folder asset folder containing the images
+     * @throws IllegalArgumentException if the folder has no 1.png
+     * @throws UncheckedIOException     if an image is unreadable
+     */
+    public FrameSequenceOverlay(String folder) {
+        this(folder, countFrames(folder));
+    }
 
+    /**
+     * Counts the consecutively numbered images in a folder.
+     *
+     * @param folder asset folder containing the images
+     * @return number of images found before the first gap
+     */
+    private static int countFrames(String folder) {
+        int count = 0;
+        while (true) {
+            try (InputStream stream = ResourceLoader.open(folder + "/" + (count + 1) + ".png")) {
+                count++;
+            } catch (IOException e) {
+                return count;
+            }
+        }
+    }
     /** {@inheritDoc} */
     @Override
     public void draw(Graphics2D g, double progress, int width, int height) {
